@@ -1,0 +1,26 @@
+[project]
+name = "software-team"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Navaneethveer3", email = "navaneeth42.com@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "google-genai>=3.6.1",
+    "langchain>=1.5.2",
+    "langchain-core>=1.8.5",
+    "langgraph>=1.2.24",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.9",
+    "typing>=3.10.0.0",
+    "uuid>=1.30",
+]
+
+[project.scripts]
+software-team = "software_team:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
