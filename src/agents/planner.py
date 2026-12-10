@@ -2,18 +2,33 @@ from agents.base_model import get_model
 from states.planner_state import PlannerState
 from langchain.messages import SystemMessage, HumanMessage
 from prompts.planner_prompt import get_planner_prompt
+from langchain.agents import create_agent
 
 model = get_model()
 
-struct_model = model.with_structured_output(PlannerState)
+prompt = get_planner_prompt()
 
-prompt = "Design me a animation website of cartoon."
 
-messages = [
-    SystemMessage(get_planner_prompt()),
-    HumanMessage(prompt),
-]
+def get_planner_agent():
 
-response = struct_model.invoke(messages)
+    agent = create_agent(
+        model=model,
+        system_prompt=prompt,
+        state_schema=PlannerState,
+    )
 
-print(response)
+    return agent
+
+
+def call_planner_agent(query : str):
+    
+    agent = get_planner_agent()
+    messages = [
+        HumanMessage(query),
+    ]
+    response = agent.invoke({"messages" : messages})
+
+    print(response)
+
+
+call_planner_agent("create a simple math game application.")

@@ -1,3 +1,4 @@
+from langchain_core.messages import AnyMessage
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -6,9 +7,10 @@ class File(BaseModel):
     purpose : str
 
 class Task(BaseModel):
-    task_id : str
+    task_id : str = Field(description="The id should be starting with 'T-'.")
     description : str
-    checkpoint_id : str | None
+    thread_id : str | None = Field(description="It will be assigned during the execution.")
+    last_checkpoint_id : str | None = Field(description="It will be assigned during the execution.")
     agent : str
     dependencies : list[str] = Field(default_factory=list)
     status : Literal["success", "failed", "blocked", "pending", "running"] = "pending"
@@ -19,6 +21,8 @@ class Task(BaseModel):
     output_files : list[File]
 
 class PlannerState(BaseModel):
+    messages : list[AnyMessage] = Field(default_factory=list)
+    project_id : str
     name : str
     description : str
     requirements : str

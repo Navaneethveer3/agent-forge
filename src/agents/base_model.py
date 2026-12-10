@@ -1,5 +1,4 @@
 from langchain_openai import ChatOpenAI
-from langchain.agents import create_agent
 from langchain_google_genai import ChatGoogleGenerativeAI
 from dotenv import load_dotenv
 
@@ -11,11 +10,13 @@ load_dotenv()
 #     api_key="lm-studio",
 # )
 
-model = ChatGoogleGenerativeAI(
-    model="gemini-3-flash-preview",
-    thinking_level="low",
-)
 
 
-def get_model():
+def get_model(model_name : str = None):
+    if model_name is None:
+        model_name = "gemini-3-flash-preview"
+    model = ChatGoogleGenerativeAI(
+        model= model_name,
+        thinking_level="low",
+    )
     return model
