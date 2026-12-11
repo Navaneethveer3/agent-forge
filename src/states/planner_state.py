@@ -9,31 +9,40 @@ class File(BaseModel):
 class Task(BaseModel):
     task_id : str = Field(description="The id should be starting with 'T-'.")
     description : str
-    thread_id : str | None = Field(description="It will be assigned during the execution.")
-    last_checkpoint_id : str | None = Field(description="It will be assigned during the execution.")
-    agent : str
+    thread_id : str | None = None
+    agent : Literal["architect", "developer", "qa", "reviewer"]
     dependencies : list[str] = Field(default_factory=list)
+    deliverables : list[str] = Field(default_factory=list)
+
+
+class TaskRuntime(BaseModel):
+    thread_id : str | None = None
+    last_checkpoint_id : str | None = None
     status : Literal["success", "failed", "blocked", "pending", "running"] = "pending"
     max_attempts : int = 2
     attempts : int = 0
     result : str | None = None
     error : str | None = None
-    output_files : list[File]
+    output_files : list[File] = Field(default_factory=list)
+
+
+class PlannerPlan(BaseModel):
+    name : str = Field(description="Name of the project")
+    description : str = Field(description="Overview of the project")
+    requirements : list[str] = Field(description="Functional and non-functional requirements")
+    features : list[str] = Field(description="Main features of the project")
+    implementation : str = Field(description="High-level implementation strategy")
+    tasks : list[Task] = Field(description="Ordered collection of execution tasks "
+    "with agent assignments and dependencies")
+
 
 class PlannerState(BaseModel):
     messages : list[AnyMessage] = Field(default_factory=list)
-    project_id : str
-    name : str
-    description : str
-    requirements : str
-    features : str
-    implementation : str = ""
-    files : list[File] = Field(default_factory=list)
-
-    tasks : list[Task] = Field(default_factory=list)
-
+    project_id : str | None = None
+    project_mode : Literal["new", "existing"] = "new"
+    project_path : str | None = None
+    plan : PlannerPlan | None = None
+    task_runtime : dict[str, TaskRuntime] = Field(default_factory=dict)
     cur_task_id : str | None = None
-
     overall_status : Literal["completed", "failed", "running", "planning"] = "planning"
-
     execution_history : list[dict] = Field(default_factory=list)

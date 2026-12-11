@@ -1,8 +1,10 @@
+from langgraph.channels.base import Value
 from agents.base_model import get_model
-from states.planner_state import PlannerState
-from langchain.messages import SystemMessage, HumanMessage
+from states.planner_state import PlannerPlan, PlannerState
+from langchain.messages import HumanMessage
 from prompts.planner_prompt import get_planner_prompt
 from langchain.agents import create_agent
+from uuid import uuid4
 
 model = get_model()
 
@@ -14,21 +16,85 @@ def get_planner_agent():
     agent = create_agent(
         model=model,
         system_prompt=prompt,
-        state_schema=PlannerState,
+        response_format=PlannerPlan,
     )
 
     return agent
 
+def validate_plan(plan : PlannerPlan):
+    tasks = plan.tasks
+    task_ids = [task.task_id for task in tasks]
+    if len(tasks) != len(set(task_ids)):
+        raise ValueError("Duplicate task IDs found.")
+    
+    task_id_set = set(task_ids)
 
-def call_planner_agent(query : str):
+    for task in tasks:
+        if task.task_id in task.dependencies:
+            raise ValueError(f"{task.task_id} cannot depend on itself.")
+        
+        for dependency in task.dependencies:
+            if dependency not in task_id_set:
+                raise ValueError(f"Unknown dependency {dependency} "
+                                f"in task {task.task_id}")
+    
+    in_degree = {
+        task.task_id : len(task.dependencies)
+        for task in tasks
+    }
+
+    dependents = {
+        task.task_id : []
+        for task in tasks
+    }
+
+    for task in tasks:
+        for dependency in task.dependencies:
+            dependents[dependency].append(task.task_id)
+    
+    queue = [
+        task_id
+        for task_id, degree in in_degree.items()
+        if degree==0
+    ]
+
+    processed = 0
+
+    while queue:
+        cur = queue.pop(0)
+        processed += 1
+        for dependent in dependents[cur]:
+            in_degree[dependent] -= 1
+            if in_degree[dependent]==0:
+                queue.append(dependent)
+    
+    if processed != len(tasks):
+        raise ValueError("Circular task dependencies detected.")
+    
+    return True
+
+
+def call_planner_agent(query : str, project_mode : str = "new", project_path : str = None):
     
     agent = get_planner_agent()
-    messages = [
-        HumanMessage(query),
-    ]
-    response = agent.invoke({"messages" : messages})
+    response = agent.invoke({"messages" : [HumanMessage(query)]})
 
-    print(response)
+    raw_plan = response["structured_response"]
 
+    plan = PlannerPlan.model_validate(raw_plan)
 
-call_planner_agent("create a simple math game application.")
+    validate_plan(plan)
+
+    planner_state = PlannerState(
+        project_id=str(uuid4()),
+        project_mode=project_mode,
+        project_path=project_path,
+        plan=plan,
+        messages=response["messages"],
+    )
+
+    return planner_state
+
+if __name__ == "__main__":
+    result = call_planner_agent(query="create an attendance management application.")
+    print(result.model_dump_json(indent=4))
