@@ -33,14 +33,14 @@ def design_architecture(plan : PlannerPlan, user_request : str):
 
     return response["structured_response"]
 
-plan = call_planner_agent(query="create an attendance management application.")
+# plan = call_planner_agent(query="create an attendance management application.")
 
-architecture = design_architecture(
-    plan=plan,
-    user_request=(
-        "create an attendance management application "
-        "using react and postgresql"
-    )
-)
+# architecture = design_architecture(
+#     plan=plan,
+#     user_request=(
+#         "create an attendance management application "
+#         "using react and postgresql"
+#     )
+# )
 
-print(architecture.model_dump_json(indent=4))
+# print(architecture.model_dump_json(indent=4))

@@ -27,6 +27,7 @@ def get_architect_prompt():
     - Make the architecture practical and implementable.
     - Do not generate source code.
     - Do not create or modify files.
+    - Do not include deployment related tasks like docker or docker-compose, unless the user asks for it.
 
     Return a structured Architecture object.
     """
