@@ -3,7 +3,7 @@ from agents.base_model import get_model
 
 
 class RelevanceOutput(BaseModel):
-    score : float = Field(ge=0.0, le=1.0, description="Overall relevance score between 0 and 1")
+    score : float = Field(ge=0.0, le=1.0, description="Overall score between 0 and 1")
     reasoning : str = Field(description="Explanation supporting the assigned score")
 
 
@@ -72,4 +72,54 @@ Important instructions:
 Return:
 - A score between 0.0 and 1.0.
 - Clear reasoning explaining the score.
+"""
+
+
+FEASIBILITY_PROMPT = """
+You are an expert software architect evaluating the feasibility
+of an AI-generated software implementation plan.
+
+Your task is to determine whether the generated plan can be
+practically and realistically implemented.
+
+Evaluate these dimensions:
+
+1. Task Implementability (40%):
+   - Are individual tasks concrete and actionable?
+   - Can developers understand what needs to be implemented?
+   - Are the tasks sufficiently detailed to produce their deliverables?
+
+2. Technical Realism (30%):
+   - Are the proposed technologies and implementation approaches realistic?
+   - Are there incompatible technologies or technically impossible steps?
+   - Does the plan avoid unnecessary technical complexity?
+
+3. Scope and Complexity (20%):
+   - Is the implementation effort reasonable for the requested project?
+   - Does the plan introduce unnecessary infrastructure or complexity?
+   - Is the scope manageable?
+
+4. Prerequisites (10%):
+   - Are important setup requirements and technical prerequisites considered?
+   - Are required foundations established before dependent implementation work?
+
+Scoring:
+1.0  = Highly feasible; realistic and implementable.
+0.75 = Mostly feasible; only minor practical concerns.
+0.5  = Partially feasible; significant gaps or unrealistic elements.
+0.25 = Mostly infeasible; major implementation problems.
+0.0  = Completely infeasible or technically impossible.
+
+Important rules:
+- Judge feasibility, NOT relevance to the user's requirements.
+- Do not penalize a plan merely because it does not include every
+  feature requested. That belongs to relevance evaluation.
+- Do not require a specific technology unless the user explicitly
+  requested it.
+- For ambiguous requirements, reasonable assumptions are acceptable.
+  Do not penalize the plan for avoiding unsupported assumptions.
+- Do not reward unnecessary complexity.
+- Focus on practical implementation rather than stylistic preferences.
+
+Return an overall score and clear reasoning.
 """

@@ -1,6 +1,6 @@
 from states.planner_state import PlannerPlan
 from agents.planner import validate_plan
-from evaluation.planner.llm_judges import RELEVANCE_PROMPT, judge_model
+from evaluation.planner.llm_judges import RELEVANCE_PROMPT, judge_model, FEASIBILITY_PROMPT
 
 
 def structural_evaluator(inputs, outputs, reference_outputs=None):
@@ -80,6 +80,29 @@ def relevance_evaluator(inputs, outputs, reference_outputs=None):
 
     return {
         "key" : "planner_relevance",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }
+
+def feasibility_evaluator(inputs, outputs, reference_outputs=None):
+
+    user_query = inputs["query"]
+    generated_plan = outputs["plan"]
+
+    judge_input = f"""
+    {FEASIBILITY_PROMPT}
+
+    USER REQUIREMENT:
+    {user_query}
+
+    GENERATED PLAN:
+    {generated_plan}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "planner_feasibility",
         "score" : judgement.score,
         "comment" : judgement.reasoning
     }

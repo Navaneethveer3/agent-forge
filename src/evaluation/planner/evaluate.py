@@ -1,7 +1,7 @@
 from langsmith import evaluate
 
 from evaluation.planner.target_function import planner_target
-from evaluation.planner.evaluators import structural_evaluator, relevance_evaluator
+from evaluation.planner.evaluators import *
 
 
 DATASETS = [
@@ -42,5 +42,25 @@ def run_relevance_eval():
         print(f"Evaluated : {dataset_name}")
         print(results)
 
+
+def run_feasibility_eval():
+    
+    for dataset_name in DATASETS:
+        results = evaluate(
+            planner_target,
+            data=dataset_name,
+            evaluators=[
+                feasibility_evaluator
+            ],
+            experiment_prefix="planner-feasibility",
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
+
+
+
+
+
 if __name__=="__main__":
-    run_relevance_eval()
+    run_feasibility_eval()
