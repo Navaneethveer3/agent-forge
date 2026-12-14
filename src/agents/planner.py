@@ -95,6 +95,6 @@ def call_planner_agent(query : str, project_mode : str = "new", project_path : s
 
     return planner_state
 
-if __name__ == "__main__":
-    result = call_planner_agent(query="create an attendance management application.")
-    print(result.model_dump_json(indent=4))
+# if __name__ == "__main__":
+#     result = call_planner_agent(query="create an attendance management application.")
+#     print(result.model_dump_json(indent=4))

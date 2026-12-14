@@ -14,7 +14,7 @@ load_dotenv()
 
 def get_model(model_name : str = None):
     if model_name is None:
-        model_name = "gemini-4-hydrogen"
+        model_name = "gemini-3.1-flash-lite"
     model = ChatGoogleGenerativeAI(
         model= model_name,
         thinking_level="low",
