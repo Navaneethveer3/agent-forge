@@ -1,5 +1,6 @@
 from states.planner_state import PlannerPlan
 from agents.planner import validate_plan
+from evaluation.planner.llm_judges import RELEVANCE_PROMPT, judge_model
 
 
 def structural_evaluator(inputs, outputs, reference_outputs=None):
@@ -54,3 +55,31 @@ def structural_evaluator(inputs, outputs, reference_outputs=None):
             "score" : 0.0,
             "comment" : f"Structural validation failed : {str(e)}"
         }
+
+
+def relevance_evaluator(inputs, outputs, reference_outputs=None):
+
+    user_query = inputs["query"]
+    generated_plan = outputs["plan"]
+    expected_criteria = reference_outputs["expected_criteria"]
+
+    judge_input = f"""
+        {RELEVANCE_PROMPT}
+
+        USER REQUIREMENT:
+        {user_query}
+
+        GENERATED PLAN:
+        {generated_plan}
+
+        EXPECTED CRITERIA:
+        {expected_criteria}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "planner_relevance",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }
