@@ -48,5 +48,23 @@ def run_relevance_eval():
         print(results)
 
 
+
+def run_technical_correctness_eval():
+
+    for dataset_name in DATASETS:
+
+        results = evaluate(
+            architect_target,
+            data=dataset_name,
+            evaluators=[
+                technical_correctness_eval
+            ],
+            experiment_prefix="architect-technical-correctness"
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
+
+
 if __name__=="__main__":
-    run_relevance_eval()
+    run_technical_correctness_eval()

@@ -78,3 +78,37 @@ def relevance_eval(inputs, outputs, reference_outputs=None):
         "score" : judgement.score,
         "comment" : judgement.reasoning
     }
+
+def technical_correctness_eval(inputs, outputs, reference_outputs=None):
+    user_request = inputs["user_request"]
+    planner_plan = inputs["plan"]
+    generated_architecture = outputs["architecture"]
+
+    expected_criteria = (
+        reference_outputs.get("expected_criteria", [])
+        if reference_outputs else []
+    )
+
+    judge_input = f"""
+    {TECHNICAL_CORRECTNESS_PROMPT}
+
+    ORIGINAL USER REQUEST:
+    {user_request}
+
+    PLANNER PLAN:
+    {planner_plan}
+
+    GENERATED ARCHITECTURE:
+    {generated_architecture}
+
+    EVALUATION CONTEXT:
+    {expected_criteria}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "architect_technical_correctness",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }
