@@ -31,6 +31,22 @@ def run_structural_eval():
         print(results)
 
 
+def run_relevance_eval():
+
+    for dataset_name in DATASETS:
+
+        results = evaluate(
+            architect_target,
+            data=dataset_name,
+            evaluators=[
+                relevance_eval
+            ],
+            experiment_prefix="architect-relevance"
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
+
 
 if __name__=="__main__":
-    run_structural_eval()
+    run_relevance_eval()

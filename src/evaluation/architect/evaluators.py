@@ -1,4 +1,5 @@
 from states.architect_state import ArchitectState
+from evaluation.architect.llm_judges import *
 
 def structural_eval(inputs, outputs, reference_outputs=None):
 
@@ -40,3 +41,40 @@ def structural_eval(inputs, outputs, reference_outputs=None):
             "score" : 0.0,
             "comment" : f"Structural validation failed: {str(e)}"
         }
+
+
+
+def relevance_eval(inputs, outputs, reference_outputs=None):
+    
+    user_request = inputs["user_request"]
+    planner_plan = inputs["plan"]
+    generated_architecture = outputs["architecture"]
+
+    expected_criteria = (
+        reference_outputs.get("expected_criteria", [])
+        if reference_outputs else []
+    )
+
+    judge_input = f"""
+    {RELEVANCE_PROMPT}
+
+    ORIGINAL USER REQUEST:
+    {user_request}
+
+    PLANNER PLAN:
+    {planner_plan}
+
+    GENERATED ARCHITECTURE:
+    {generated_architecture}
+
+    EXPECTED EVALUATION CRITERIA:
+    {expected_criteria}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "architect_relevance",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }
