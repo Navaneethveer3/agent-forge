@@ -112,3 +112,37 @@ def technical_correctness_eval(inputs, outputs, reference_outputs=None):
         "score" : judgement.score,
         "comment" : judgement.reasoning
     }
+
+def quality_eval(inputs, outputs, reference_outputs=None):
+    user_request = inputs["user_request"]
+    planner_plan = inputs["plan"]
+    generated_architecture = outputs["architecture"]
+
+    expected_criteria = (
+        reference_outputs.get("expected_criteria", [])
+        if reference_outputs else []
+    )
+
+    judge_input = f"""
+    {QUALITY_PROMPT}
+
+    ORIGINAL USER REQUEST:
+    {user_request}
+
+    PLANNER PLAN:
+    {planner_plan}
+
+    GENERATED ARCHITECTURE:
+    {generated_architecture}
+
+    EXPECTED EVALUATION CRITERIA:
+    {expected_criteria}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "architect_quality",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }

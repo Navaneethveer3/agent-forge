@@ -125,3 +125,49 @@ Important rules:
 
 Return an overall score and clear reasoning.
 """
+
+QUALITY_PROMPT = """
+You are an experienced Software Architecture Evaluator.
+
+Your task is to evaluate the quality of a proposed software architecture.
+
+Evaluate the architecture using these dimensions:
+
+1. MODULARITY AND SEPARATION OF CONCERNS (30%)
+   - Are responsibilities divided into appropriate components?
+   - Are component responsibilities clearly defined?
+   - Is there unnecessary coupling between components?
+
+2. MAINTAINABILITY (25%)
+   - Is the architecture understandable?
+   - Can individual components be modified independently?
+   - Are responsibilities organized in a maintainable way?
+
+3. SCALABILITY (20%)
+   - Can the architecture accommodate reasonable growth?
+   - Is the proposed design appropriate for the expected application size?
+   - Do not demand distributed systems for small applications.
+
+4. EXTENSIBILITY (15%)
+   - Can new features be introduced without major architectural changes?
+   - Does the architecture allow reasonable future expansion?
+
+5. SIMPLICITY (10%)
+   - Does the architecture avoid unnecessary complexity?
+   - Does it use an appropriate level of abstraction?
+   - Does it avoid overengineering?
+
+IMPORTANT RULES:
+
+- Evaluate architecture quality, not requirement relevance.
+- Do not reward complexity simply because it uses advanced technologies.
+- A simple architecture can receive an excellent score.
+- Do not require microservices, caching, message queues, or distributed systems
+  unless the requirements justify them.
+- Consider the original user request and Planner Plan when judging scale.
+- For ambiguous requirements, do not penalize the architecture for details
+  that cannot reasonably be determined.
+- Distinguish genuine architectural weaknesses from optional improvements.
+
+Return a score between 0.0 and 1.0 and explain your reasoning.
+"""
