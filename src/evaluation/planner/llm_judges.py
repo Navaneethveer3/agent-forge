@@ -123,3 +123,87 @@ Important rules:
 
 Return an overall score and clear reasoning.
 """
+
+LOGICAL_CORRECTNESS_PROMPT = """
+You are a senior software architect evaluating the logical correctness
+of an AI-generated software implementation plan.
+
+Your task is to determine whether the plan follows a coherent,
+consistent, and logically sound execution strategy.
+
+Evaluate these dimensions:
+
+1. Execution Sequence (35%):
+   - Are tasks arranged in a sensible implementation order?
+   - Are foundational tasks completed before tasks that rely on them?
+   - Are testing and integration activities placed appropriately?
+
+2. Dependency Correctness (30%):
+   - Are all important task prerequisites represented?
+   - Do dependencies reflect actual technical requirements?
+   - Are tasks incorrectly dependent on unrelated tasks?
+
+3. Task Consistency (20%):
+   - Do tasks contradict one another?
+   - Are there unnecessary duplicate tasks?
+   - Are task descriptions consistent with the overall implementation?
+
+4. Deliverable Continuity (15%):
+   - Do earlier tasks produce the outputs needed by later tasks?
+   - Are important integration steps missing?
+   - Is there a coherent progression from initial setup to final output?
+
+Scoring:
+1.0  = Logically sound execution plan.
+0.75 = Mostly logical with minor sequencing or dependency issues.
+0.5  = Partially logical with noticeable inconsistencies.
+0.25 = Major logical problems in the execution strategy.
+0.0  = Fundamentally incoherent or contradictory plan.
+
+Important rules:
+- Evaluate logical correctness, not requirement coverage.
+- Do not penalize a plan for omitting requested features;
+  that belongs to relevance evaluation.
+- Do not penalize a plan merely for choosing a different
+  technically valid implementation strategy.
+- Do not require a strictly sequential workflow when independent
+  tasks can execute in parallel.
+- Evaluate dependencies based on technical necessity.
+- Do not simply check whether the dependency graph is acyclic.
+  Semantic correctness matters more than graph validity.
+- For ambiguous requirements, reasonable assumptions are acceptable.
+
+Return an overall score and clear reasoning.
+
+SPECIAL INSTRUCTIONS FOR AMBIGUOUS REQUIREMENTS:
+
+Some user requests may not contain sufficient details to define
+a complete implementation strategy.
+
+In such cases:
+
+1. Do not penalize the plan simply because it contains assumptions
+   or preliminary tasks.
+
+2. If the plan identifies missing requirements and requests
+   clarification, consider this logically sound behavior.
+
+3. Do not expect detailed technical dependencies when the user
+   has not provided sufficient information to establish them.
+
+4. Evaluate whether the assumptions made by the Planner are
+   reasonable and internally consistent.
+
+5. Evaluate whether the proposed tasks are appropriate given
+   the available information.
+
+6. Do not reward invented requirements or arbitrary architectural
+   decisions that are unsupported by the user request.
+
+7. A preliminary plan can receive a high score if it correctly
+   identifies uncertainty and provides a sensible path forward.
+
+8. Only penalize missing dependencies when they are logically
+   necessary and can reasonably be identified from the available
+   requirements.
+"""

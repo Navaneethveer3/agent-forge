@@ -59,8 +59,22 @@ def run_feasibility_eval():
         print(results)
 
 
+def run_logical_correctness_eval():
+
+    for dataset_name in DATASETS:
+        results = evaluate(
+            planner_target,
+            data=dataset_name,
+            evaluators=[
+                logical_correctness_evaluator
+            ],
+            experiment_prefix="planner-logical-correctness"
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
 
 
 
 if __name__=="__main__":
-    run_feasibility_eval()
+    run_logical_correctness_eval()

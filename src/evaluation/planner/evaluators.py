@@ -1,6 +1,6 @@
 from states.planner_state import PlannerPlan
 from agents.planner import validate_plan
-from evaluation.planner.llm_judges import RELEVANCE_PROMPT, judge_model, FEASIBILITY_PROMPT
+from evaluation.planner.llm_judges import *
 
 
 def structural_evaluator(inputs, outputs, reference_outputs=None):
@@ -103,6 +103,38 @@ def feasibility_evaluator(inputs, outputs, reference_outputs=None):
 
     return {
         "key" : "planner_feasibility",
+        "score" : judgement.score,
+        "comment" : judgement.reasoning
+    }
+
+
+def logical_correctness_evaluator(inputs, outputs, reference_outputs=None):
+
+    user_query = inputs["query"]
+    generated_plan = outputs["plan"]
+
+    expected_criteria = (
+        reference_outputs.get("expected_criteria", [])
+        if reference_outputs else []
+    )
+
+    judge_input = f"""
+     {LOGICAL_CORRECTNESS_PROMPT}
+
+    USER REQUIREMENT:
+    {user_query}
+
+    GENERATED PLAN:
+    {generated_plan}
+
+    EVALUATION CONTEXT:
+    {expected_criteria}
+    """
+
+    judgement = judge_model.invoke(judge_input)
+
+    return {
+        "key" : "planner_logical_correctness",
         "score" : judgement.score,
         "comment" : judgement.reasoning
     }
