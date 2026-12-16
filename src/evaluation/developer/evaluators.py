@@ -133,3 +133,122 @@ def execution_structure_evaluator(run, example):
 
 
 
+judge_model = get_model()
+
+
+def normalize_content(content):
+    """Convert LangChain message content into readable text."""
+    if isinstance(content, str):
+        return content
+
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict):
+                parts.append(item.get("text", str(item)))
+            else:
+                parts.append(str(item))
+        return "\n".join(parts)
+
+    return str(content)
+
+
+def requirement_fulfillment_evaluator(run, example):
+    inputs = example.inputs or {}
+    reference = example.outputs or {}
+    result = run.outputs or {}
+
+    user_request = inputs.get("user_request", "")
+    developer_plan = inputs.get("developer_plan", {})
+    architecture = inputs.get("architecture", {})
+    expected_criteria = reference.get("expected_criteria", [])
+
+    generated_files = result.get("generated_files", {})
+
+    source_code = []
+    for file_path, content in generated_files.items():
+        source_code.append(
+            f"\n--- FILE: {file_path} ---\n{content}"
+        )
+
+    source_code_text = "\n".join(source_code)
+
+    system_prompt = """
+You are an expert software implementation evaluator.
+
+Your task is to evaluate whether a Developer Agent's implementation
+fulfills the user's requirements.
+
+Evaluate implementation correctness and requirement coverage.
+
+Consider:
+1. Whether the requested features are implemented.
+2. Whether the implementation fulfills the expected criteria.
+3. Whether the implementation follows the assigned developer tasks.
+4. Whether the implementation follows the supplied architecture.
+5. Whether the implementation respects the user's technical constraints.
+
+Important rules:
+- Evaluate the actual source code, not merely the Developer Agent's explanation.
+- Do not assume a feature works just because a file or function exists.
+- Do not reward incomplete placeholders or TODO implementations.
+- Do not evaluate code style, maintainability, or best practices.
+  Those belong to a separate Reviewer Agent.
+- Do not penalize the Developer for not writing tests.
+  Testing is the responsibility of the QA Agent.
+- If a requirement cannot be verified from the supplied source code,
+  treat it as unverified rather than assuming it works.
+
+Return ONLY valid JSON in this exact structure:
+
+{
+  "score": 0.0,
+  "fulfilled_requirements": [],
+  "partially_fulfilled_requirements": [],
+  "missing_requirements": [],
+  "explanation": "..."
+}
+
+Score must be between 0.0 and 1.0.
+"""
+
+    judge_input = f"""
+USER REQUEST:
+{user_request}
+
+DEVELOPER TASKS:
+{json.dumps(developer_plan, indent=2, default=str)}
+
+ARCHITECTURE:
+{json.dumps(architecture, indent=2, default=str)}
+
+EXPECTED CRITERIA:
+{json.dumps(expected_criteria, indent=2, default=str)}
+
+GENERATED SOURCE FILES:
+{source_code_text}
+"""
+
+    response = judge_model.invoke([
+        SystemMessage(content=system_prompt),
+        HumanMessage(content=judge_input),
+    ])
+
+    response_text = normalize_content(response.content)
+
+    match = re.search(r"\{.*\}", response_text, re.DOTALL)
+    if not match:
+        raise ValueError(
+            f"Requirement judge did not return valid JSON: {response_text}"
+        )
+
+    evaluation = json.loads(match.group(0))
+
+    score = float(evaluation["score"])
+    score = max(0.0, min(1.0, score))
+
+    return {
+        "key": "requirement_fulfillment",
+        "score": score,
+        "comment": json.dumps(evaluation, indent=2),
+    }

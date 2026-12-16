@@ -4,6 +4,9 @@ from evaluation.developer.execution_harness import run_developer_example
 from evaluation.developer.evaluators import *
 
 
+DATASETS = [dataset_name for dataset_name, value in TEST_CASES.items()]
+
+
 def run_structure_eval():
 
     for dataset_name, value in TEST_CASES.items():
@@ -22,5 +25,18 @@ def run_structure_eval():
 
 
 
+def run_fulfillment_eval():
+    dataset_name = DATASETS[4]
+
+    results = evaluate(
+        run_developer_example,
+        data=dataset_name,
+        evaluators=[
+            requirement_fulfillment_evaluator,
+        ],
+        experiment_prefix="requirement-fulfillment"
+    )
+
+
 if __name__=="__main__":
-    run_structure_eval()
+    run_fulfillment_eval()
