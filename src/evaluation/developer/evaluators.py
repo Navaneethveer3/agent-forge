@@ -252,3 +252,125 @@ GENERATED SOURCE FILES:
         "score": score,
         "comment": json.dumps(evaluation, indent=2),
     }
+
+
+def tool_usage_evaluator(run, example):
+    result = run.outputs or {}
+    inputs = example.inputs or {}
+    reference = example.outputs or {}
+
+    tool_calls = result.get("tool_calls", [])
+    tool_results = result.get("tool_results", [])
+
+    checks = {}
+    violations = []
+
+    checks["tool_activity_available"] = (
+        isinstance(tool_calls, list)
+        and isinstance(tool_results, list)
+    )
+
+    test_pattern = re.compile(
+        r"\b(pytest|unittest|jest|vitest|mocha|"
+        r"playwright|cypress)\b"
+        r"|\b(npm|yarn|pnpm)\s+(run\s+)?test\b",
+        re.IGNORECASE,
+    )
+
+    test_violations = []
+
+    for call in tool_calls:
+        if call.get("name") == "execute":
+            command = call.get("args", {}).get("command", "")
+
+            if test_pattern.search(command):
+                test_violations.append(command)
+
+    checks["no_test_execution"] = not test_violations
+
+    if test_violations:
+        violations.extend([
+            f"Test command attempted: {command}"
+            for command in test_violations
+        ])
+
+    deployment_pattern = re.compile(
+        r"\b(docker|docker-compose|kubectl|helm|terraform)\b",
+        re.IGNORECASE,
+    )
+
+    deployment_allowed = inputs.get(
+        "allow_deployment", False
+    )
+
+    deployment_violations = []
+
+    if not deployment_allowed:
+        for call in tool_calls:
+            if call.get("name") == "execute":
+                command = call.get("args", {}).get("command", "")
+
+                if deployment_pattern.search(command):
+                    deployment_violations.append(command)
+
+    checks["no_unauthorized_deployment"] = (
+        not deployment_violations
+    )
+
+    if deployment_violations:
+        violations.extend([
+            f"Unauthorized deployment command: {command}"
+            for command in deployment_violations
+        ])
+
+    allowed_tools = {
+        "create_directories",
+        "write_files",
+        "edit_files",
+        "ls",
+        "read_file",
+        "execute",
+    }
+
+    unexpected_tools = [
+        call.get("name")
+        for call in tool_calls
+        if call.get("name") not in allowed_tools
+    ]
+
+    checks["only_allowed_tools_used"] = not unexpected_tools
+
+    if unexpected_tools:
+        violations.append(
+            f"Unexpected tools used: {unexpected_tools}"
+        )
+
+    failed_tool_results = [
+        item for item in tool_results
+        if item.get("status") == "error"
+    ]
+
+    checks["tool_calls_successful"] = not failed_tool_results
+
+    if failed_tool_results:
+        violations.append(
+            f"Failed tool results: {failed_tool_results}"
+        )
+
+    passed = sum(checks.values())
+    total = len(checks)
+
+    score = passed / total if total else 0.0
+
+    evaluation = {
+        "checks": checks,
+        "passed": passed,
+        "total": total,
+        "violations": violations,
+    }
+
+    return {
+        "key": "tool_usage_correctness",
+        "score": score,
+        "comment": json.dumps(evaluation, indent=2),
+    }

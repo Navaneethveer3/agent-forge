@@ -26,17 +26,42 @@ def run_structure_eval():
 
 
 def run_fulfillment_eval():
-    dataset_name = DATASETS[4]
 
-    results = evaluate(
-        run_developer_example,
-        data=dataset_name,
-        evaluators=[
-            requirement_fulfillment_evaluator,
-        ],
-        experiment_prefix="requirement-fulfillment"
-    )
+    for dataset_name in DATASETS:
+
+        results = evaluate(
+            run_developer_example,
+            data=dataset_name,
+            evaluators=[
+                requirement_fulfillment_evaluator,
+            ],
+            experiment_prefix="requirement-fulfillment"
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
+
+
+
+def run_tool_usage_eval():
+
+    for dataset_name in DATASETS:
+
+        results = evaluate(
+            run_developer_example,
+            data=dataset_name,
+            evaluators=[
+                tool_usage_evaluator
+            ],
+            experiment_prefix="tool-usage"
+        )
+
+        print(f"Evaluated : {dataset_name}")
+        print(results)
+
+
+
 
 
 if __name__=="__main__":
-    run_fulfillment_eval()
+    run_tool_usage_eval()
