@@ -1,0 +1,26 @@
+from langgraph.graph import StateGraph, START, END
+
+from states.planner_state import PlannerState
+
+from graph.nodes import *
+
+def build_workflow(checkpointer=None):
+
+    builder = StateGraph(PlannerState)
+
+    builder.add_node("planner", planner_node)
+    builder.add_node("architect", architect_node)
+    builder.add_node("developer", developer_node)
+    builder.add_node("qa", qa_node)
+    builder.add_node("reviewer", reviewer_node)
+
+
+    builder.add_edge(START, "planner")
+    builder.add_edge("planner", "architect")
+    builder.add_edge("architect", "developer")
+    builder.add_edge("developer", "qa")
+    builder.add_edge("qa", "reviewer")
+    builder.add_edge("reviewer", END)
+
+    return builder.compile(checkpointer=checkpointer)
+

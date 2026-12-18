@@ -83,81 +83,81 @@ def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : A
 
 
 
-user_request =  """
-Build a simple calculator application.
+# user_request =  """
+# Build a simple calculator application.
 
-Requirements:
-1. Addition should return the sum of two numbers.
-2. Division should return the quotient.
-3. Division by zero should be handled gracefully.
-"""
+# Requirements:
+# 1. Addition should return the sum of two numbers.
+# 2. Division should return the quotient.
+# 3. Division by zero should be handled gracefully.
+# """
 
-project_path = str(Path("workspace").resolve())
+# project_path = str(Path("workspace").resolve())
 
-planner_plan = PlannerPlan(
-    name="Calculator Application",
+# planner_plan = PlannerPlan(
+#     name="Calculator Application",
 
-    description="A simple calculator application supporting addition and division.",
+#     description="A simple calculator application supporting addition and division.",
 
-    requirements=[
-        "Addition should return the sum of two numbers.",
-        "Division should return the quotient.",
-        "Division by zero should be handled gracefully."
-    ],
+#     requirements=[
+#         "Addition should return the sum of two numbers.",
+#         "Division should return the quotient.",
+#         "Division by zero should be handled gracefully."
+#     ],
 
-    features=[
-        "Addition",
-        "Division",
-        "Division by zero handling"
-    ],
+#     features=[
+#         "Addition",
+#         "Division",
+#         "Division by zero handling"
+#     ],
 
-    implementation="Implement a modular Python calculator with separate functions for each operation.",
+#     implementation="Implement a modular Python calculator with separate functions for each operation.",
 
-    tasks=[
-        {
-            "task_id": "T-1",
-            "description": "Implement the addition function.",
-            "agent": "developer",
-            "dependencies": [],
-            "deliverables": ["src/calculator.py"]
-        },
-        {
-            "task_id": "T-2",
-            "description": "Implement division with division-by-zero handling.",
-            "agent": "developer",
-            "dependencies": ["T-1"],
-            "deliverables": ["src/calculator.py"]
-        },
-        {
-            "task_id": "T-3",
-            "description": "Test calculator functionality.",
-            "agent": "qa",
-            "dependencies": ["T-1", "T-2"],
-            "deliverables": ["tests/test_calculator.py"]
-        }
-    ]
-)
+#     tasks=[
+#         {
+#             "task_id": "T-1",
+#             "description": "Implement the addition function.",
+#             "agent": "developer",
+#             "dependencies": [],
+#             "deliverables": ["src/calculator.py"]
+#         },
+#         {
+#             "task_id": "T-2",
+#             "description": "Implement division with division-by-zero handling.",
+#             "agent": "developer",
+#             "dependencies": ["T-1"],
+#             "deliverables": ["src/calculator.py"]
+#         },
+#         {
+#             "task_id": "T-3",
+#             "description": "Test calculator functionality.",
+#             "agent": "qa",
+#             "dependencies": ["T-1", "T-2"],
+#             "deliverables": ["tests/test_calculator.py"]
+#         }
+#     ]
+# )
 
-architecture = ArchitectState(
-    architecture_style="Simple modular architecture",
-    technology_stack=["Python"],
-    components=[
-        "Calculator module",
-        "Test module"
-    ],
-    database_design=[],
-    api_design=[],
-    implementation_guidelines=[
-        "Keep calculation functions independent.",
-        "Handle division by zero gracefully."
-    ]
-)
+# architecture = ArchitectState(
+#     architecture_style="Simple modular architecture",
+#     technology_stack=["Python"],
+#     components=[
+#         "Calculator module",
+#         "Test module"
+#     ],
+#     database_design=[],
+#     api_design=[],
+#     implementation_guidelines=[
+#         "Keep calculation functions independent.",
+#         "Handle division by zero gracefully."
+#     ]
+# )
 
-review_report = call_reviewer_agent(
-    user_request=user_request,
-    plan=planner_plan,
-    architecture=architecture,
-    project_path=project_path,
-)
+# review_report = call_reviewer_agent(
+#     user_request=user_request,
+#     plan=planner_plan,
+#     architecture=architecture,
+#     project_path=project_path,
+# )
 
-print(review_report.model_dump_json(indent=2))
+# print(review_report.model_dump_json(indent=2))

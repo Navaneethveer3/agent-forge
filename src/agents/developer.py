@@ -1,5 +1,8 @@
+from states.architect_state import ArchitectState
+from states.planner_state import PlannerPlan
 from pathlib import Path
 import re
+import json
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
@@ -22,6 +25,56 @@ model = get_model()
 
 prompt = get_developer_prompt()
 
+BLOCKED_DEPLOY_TERMS = (
+    "docker",
+    "docker-compose",
+    "kubectl",
+    "helm",
+    "terraform",
+)
+
+BLOCKED_TEST_PATTERN = re.compile(
+    r"\b(pytest|unittest|jest|vitest|mocha|playwright|cypress)\b"
+    r"|\b(npm|yarn|pnpm)\s+(run\s+)?test\b",
+    re.IGNORECASE,
+)
+
+
+def cli_approval_handler(item):
+
+    print("\n" + "=" * 55)
+    print("          TOOL EXECUTION APPROVAL")
+    print("=" * 55)
+
+    print(f"\nTool: {item.value.get("name")}")
+    print("\nArguments:")
+
+    print(
+        json.dumps(
+            item.value.get("args", {}),
+            indent=4
+        )
+    )
+
+    print("\n" + "-" * 55)
+
+    while True:
+
+        choice = input(
+            "\nApprove execution? [y/n]: "
+        ).strip().lower()
+
+        if choice == "y":
+            return {"type": "approve"}
+
+        elif choice == "n":
+            return {
+                "type": "reject",
+                "message": "Execution rejected by developer."
+            }
+
+        else:
+            print("Invalid choice. Enter y or n.")
 
 def get_developer_agent(project_path : str, allow_deployment : bool = False):
     project_path = str(Path(project_path).resolve())
@@ -72,105 +125,217 @@ def get_developer_agent(project_path : str, allow_deployment : bool = False):
     return agent
 
 
-if __name__ == "__main__":
-    user_request = """
-    Build a task management application using:
 
-    - FastAPI
-    - React
+def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
+                        project_path : str, approval_handler):
 
-    For DB use the local session with no external DB.
+    project_path = str(Path(project_path).resolve())
 
-    The application should support task creation,
-    assignment, updating and deletion.
-    """
-
-    DEPLOYMENT_KEYWORDS = ("deploy", "docker", "container", "kubernetes", "k8s", "helm", "terraform")
-    BLOCKED_DEPLOY_TERMS = ("docker", "docker-compose", "kubectl", "helm", "terraform")
-    BLOCKED_TEST_PATTERN = re.compile(
-        r"\b(pytest|unittest|jest|vitest|mocha|playwright|cypress)\b|\b(npm|yarn|pnpm)\s+(run\s+)?test\b",
-        re.IGNORECASE,
+    allow_deployment = any(
+        keyword in user_request.lower()
+        for keyword in (
+            "deploy",
+            "docker",
+            "container",
+            "kubernetes",
+            "k8s",
+            "helm",
+            "terraform",
+        )
     )
-    allow_deployment = any(k in user_request.lower() for k in DEPLOYMENT_KEYWORDS)
 
-    planner_state = call_planner_agent(query=user_request)
-    plan = planner_state.plan
     developer_plan = plan.model_copy(
-        update={"tasks": [t for t in plan.tasks if t.agent == "developer"]}
+        update={
+            "tasks" : [
+                task for task in plan.tasks
+                if task.agent=="developer"
+            ]
+        }
     )
 
-    architecture = design_architecture(
-        plan=plan,
-        user_request=user_request,
-    )
-
-    project_path = str(Path("workspace").resolve())
-    developer = get_developer_agent(project_path, allow_deployment=allow_deployment)
+    developer_agent = get_developer_agent(project_path, allow_deployment)
 
     config = {
         "configurable" : {
-            "thread_id" : "task-management",
+            "thread_id" : f"developer-{Path(project_path).name}"
         }
     }
 
     initial_state = {
-        "messages" : [HumanMessage(f"""
-USER REQUIREMENTS:
-{user_request}
+        "messages" : [
+            HumanMessage(content=f"""
+            USER REQUIREMENTS:
+            {user_request}
 
-DEVELOPER TASKS (from Planner):
-{developer_plan.model_dump_json(indent=2)}
+            DEVELOPER TASKS:
+            {developer_plan.model_dump_json(indent=2)}
 
-ARCHITECTURE:
-{architecture.model_dump_json(indent=2)}
+            ARCHITECTURE:
+            {architecture.model_dump_json(indent=2)}
 
-WORKSPACE PATH: {project_path}
-HOST OS: Windows (cmd.exe)
-DEPLOYMENT REQUESTED: {allow_deployment}
+            WORKSPACE PATH:
+            {project_path}
 
-Implement ONLY the developer tasks in the assigned workspace. Do NOT write or run any tests (QA handles testing).
-""")],
+            HOST OS: Windows (cmd.exe)
+
+            DEPLOYMENT REQUESTED: {allow_deployment}
+
+            Implement ONLY the developer tasks.
+            Do NOT write or run tests.
+            """)
+        ],
         "user_request" : user_request,
         "project_path" : project_path,
         "planner_plan" : plan.model_dump(),
-        "architecture" : architecture.model_dump(),
+        "architecture" : architecture.model_dump()
     }
 
-    result = developer.invoke(
+    result = developer_agent.invoke(
         initial_state,
         config=config,
-        version="v2",
+        version="v2"
     )
 
     while result.interrupts:
         decisions = {}
-        for item in result.interrupts:
-            print("\nCOMMAND APPROVAL REQUIRED")
-            print(item.value)
-            cmd = item.value.get("args", {}).get("command", "").lower()
-            if not allow_deployment and any(term in cmd for term in BLOCKED_DEPLOY_TERMS):
-                print("REJECTED: Deployment/Docker command blocked.")
-                decisions[item.id] = {
-                    "type": "reject",
-                    "message": "Deployment/Docker commands are not allowed unless explicitly requested by the user.",
-                }
-            elif BLOCKED_TEST_PATTERN.search(cmd):
-                print("REJECTED: Test command blocked (QA handles testing).")
-                decisions[item.id] = {
-                    "type": "reject",
-                    "message": "Running tests or test frameworks is not allowed for the Developer agent. Testing is handled by the QA Agent.",
-                }
-            else:
-                decisions[item.id] = {"type": "approve"}
 
-        result = developer.invoke(
+        for item in result.interrupts:
+            
+            command = (
+                item.value.get("args", {})
+                .get("command", "")
+                .lower()
+            )
+
+            if (not allow_deployment and any (term in command for term in BLOCKED_DEPLOY_TERMS)):
+                decisions[item.id] = {
+                    "type" : "reject",
+                    "message" : "Deployment commands are not allowed",
+                }
+
+            elif BLOCKED_TEST_PATTERN.search(command):
+                decisions[item.id] = {
+                    "type" : "reject",
+                    "message" : "Testing is handled by the QA Agent.",
+                }
+            
+            else:
+                decisions[item.id] = approval_handler(item)
+        
+        result = developer_agent.invoke(
             Command(resume=decisions),
             config=config,
-            version="v2",
+            version="v2"
         )
+    
+    final_state = result.value
 
-    for msg in result.value["messages"]:
-        print(f"[{type(msg).__name__}]", getattr(msg, "tool_calls", None) or msg.content)
+    return {
+        "messages" : final_state["messages"],
+        "final_response" : final_state["messages"][-1].text,
+    }
 
-    print("\nDEVELOPER RESPONSE :")
-    print(result.value["messages"][-1].content)
+
+
+# if __name__ == "__main__":
+#     user_request = """
+#     Build a task management application using:
+
+#     - FastAPI
+#     - React
+
+#     For DB use the local session with no external DB.
+
+#     The application should support task creation,
+#     assignment, updating and deletion.
+#     """
+
+#     DEPLOYMENT_KEYWORDS = ("deploy", "docker", "container", "kubernetes", "k8s", "helm", "terraform")
+#     BLOCKED_DEPLOY_TERMS = ("docker", "docker-compose", "kubectl", "helm", "terraform")
+#     BLOCKED_TEST_PATTERN = re.compile(
+#         r"\b(pytest|unittest|jest|vitest|mocha|playwright|cypress)\b|\b(npm|yarn|pnpm)\s+(run\s+)?test\b",
+#         re.IGNORECASE,
+#     )
+#     allow_deployment = any(k in user_request.lower() for k in DEPLOYMENT_KEYWORDS)
+
+#     planner_state = call_planner_agent(query=user_request)
+#     plan = planner_state.plan
+#     developer_plan = plan.model_copy(
+#         update={"tasks": [t for t in plan.tasks if t.agent == "developer"]}
+#     )
+
+#     architecture = design_architecture(
+#         plan=plan,
+#         user_request=user_request,
+#     )
+
+#     project_path = str(Path("workspace").resolve())
+#     developer = get_developer_agent(project_path, allow_deployment=allow_deployment)
+
+#     config = {
+#         "configurable" : {
+#             "thread_id" : "task-management",
+#         }
+#     }
+
+#     initial_state = {
+#         "messages" : [HumanMessage(f"""
+# USER REQUIREMENTS:
+# {user_request}
+
+# DEVELOPER TASKS (from Planner):
+# {developer_plan.model_dump_json(indent=2)}
+
+# ARCHITECTURE:
+# {architecture.model_dump_json(indent=2)}
+
+# WORKSPACE PATH: {project_path}
+# HOST OS: Windows (cmd.exe)
+# DEPLOYMENT REQUESTED: {allow_deployment}
+
+# Implement ONLY the developer tasks in the assigned workspace. Do NOT write or run any tests (QA handles testing).
+# """)],
+#         "user_request" : user_request,
+#         "project_path" : project_path,
+#         "planner_plan" : plan.model_dump(),
+#         "architecture" : architecture.model_dump(),
+#     }
+
+#     result = developer.invoke(
+#         initial_state,
+#         config=config,
+#         version="v2",
+#     )
+
+#     while result.interrupts:
+#         decisions = {}
+#         for item in result.interrupts:
+#             print("\nCOMMAND APPROVAL REQUIRED")
+#             print(item.value)
+#             cmd = item.value.get("args", {}).get("command", "").lower()
+#             if not allow_deployment and any(term in cmd for term in BLOCKED_DEPLOY_TERMS):
+#                 print("REJECTED: Deployment/Docker command blocked.")
+#                 decisions[item.id] = {
+#                     "type": "reject",
+#                     "message": "Deployment/Docker commands are not allowed unless explicitly requested by the user.",
+#                 }
+#             elif BLOCKED_TEST_PATTERN.search(cmd):
+#                 print("REJECTED: Test command blocked (QA handles testing).")
+#                 decisions[item.id] = {
+#                     "type": "reject",
+#                     "message": "Running tests or test frameworks is not allowed for the Developer agent. Testing is handled by the QA Agent.",
+#                 }
+#             else:
+#                 decisions[item.id] = {"type": "approve"}
+
+#         result = developer.invoke(
+#             Command(resume=decisions),
+#             config=config,
+#             version="v2",
+#         )
+
+#     for msg in result.value["messages"]:
+#         print(f"[{type(msg).__name__}]", getattr(msg, "tool_calls", None) or msg.content)
+
+#     print("\nDEVELOPER RESPONSE :")
+#     print(result.value["messages"][-1].content)
