@@ -127,7 +127,7 @@ def get_developer_agent(project_path : str, allow_deployment : bool = False):
 
 
 def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                        project_path : str, approval_handler):
+                        project_path : str, approval_handler, correction_request : str=None):
 
     project_path = str(Path(project_path).resolve())
 
@@ -179,6 +179,9 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
             HOST OS: Windows (cmd.exe)
 
             DEPLOYMENT REQUESTED: {allow_deployment}
+
+            CORRECTION REQUEST :
+            {correction_request or "This is the initial implementation. No previous corrections."}
 
             Implement ONLY the developer tasks.
             Do NOT write or run tests.

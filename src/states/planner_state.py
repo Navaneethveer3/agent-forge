@@ -55,3 +55,5 @@ class PlannerState(BaseModel):
     qa_report : QAReport | None = None
     reviewer_report : ReviewerReport | None = None
     developer_result : str | None = None
+    correction_attempts : int = 0
+    correction_request : str | None = None

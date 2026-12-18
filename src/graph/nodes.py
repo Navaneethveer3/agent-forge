@@ -33,6 +33,7 @@ def developer_node(state : PlannerState):
         architecture=state.architecture,
         project_path=state.project_path,
         approval_handler=cli_approval_handler,
+        correction_request=state.correction_request
     )
 
     return {
@@ -77,3 +78,67 @@ def reviewer_node(state : PlannerState):
     return {
         "reviewer_report" : reviewer_report
     }
+
+
+
+def correction_node(state : PlannerState):
+    feedback = []
+
+    if state.qa_report:
+        if state.qa_report.overall_status!="passed":
+            feedback.append("QA FINDINGS : ")
+            feedback.extend(
+                f"- {defect}"
+                for defect in state.qa_report.defects
+            )
+
+            feedback.append("QA RECOMMENDATIONS : ")
+            feedback.extend(
+                f"- {recommendation}"
+                for recommendation in state.qa_report.recommendations
+            )
+
+        
+    if state.reviewer_report:
+        if state.reviewer_report.overall_status=="changes_requested":
+            feedback.append("\nREVIEWER FINDINGS : ")
+
+            for finding in state.reviewer_report.findings:
+                feedback.append(
+                    f"- [{finding.severity.upper()}]"
+                    f"{finding.file_path} : {finding.description}"
+                )
+
+                feedback.append(
+                    f" Recommendation: {finding.recommendation}"
+                )
+            
+    feedback.append(
+        "\nFix the identified issues without unnecessarily "
+        "changing unrelated functionality. Preserve existing "
+        "requirements and architecture."
+    )
+
+    return {
+        "correction_request" : "\n".join(feedback),
+        "correction_attempts" : state.correction_attempts+1,
+    }
+
+
+def route_after_review(state : PlannerState):
+    qa_passed = (
+        state.qa_report is not None
+        and state.qa_report.overall_status=="passed"
+    )
+
+    review_approved = (
+        state.reviewer_report is not None
+        and state.reviewer_report.overall_status
+        in ["approved", "approved_with_suggestions"]
+    )
+
+    if qa_passed and review_approved:
+        return "complete"
+    elif state.correction_attempts>=3:
+        return "human_review"
+    return "correction"
