@@ -6,6 +6,8 @@ from agents.developer import call_developer_agent, cli_approval_handler
 from agents.qa import call_qa_agent
 from agents.reviewer import call_reviewer_agent
 
+from graph.task_scheduler import *
+
 
 
 
@@ -21,7 +23,8 @@ def planner_node(state : PlannerState):
         "project_id" : planner_state.project_id,
         "plan" : planner_state.plan,
         "messages" : planner_state.messages,
-        "overall_status" : "planning"
+        "task_runtime" : initialize_task_runtime(planner_state),
+        "overall_status" : "planning",
     }
 
 
@@ -142,3 +145,77 @@ def route_after_review(state : PlannerState):
     elif state.correction_attempts>=3:
         return "human_review"
     return "correction"
+
+
+
+def task_scheduler_node(state : PlannerState):
+    task = get_next_task(state)
+
+    if task is None:
+        return {
+            "cur_task_id" : None,
+            "task_runtime" : state.task_runtime,
+        }
+    
+    updated_runtime = state.task_runtime.copy()
+
+    current = updated_runtime[task.task_id]
+
+    updated_runtime[task.task_id] = current.model_copy(
+        update={
+            "status" : "running",
+            "attempts" : current.attempts+1,
+        }
+    )
+
+    return {
+        "cur_task_id" : task.task_id,
+        "task_runtime" : updated_runtime,
+    }
+
+
+
+def task_dispatcher_node(state : PlannerState):
+    task, runtime = get_next_task(state)
+
+    if task is None:
+        return {
+            "cur_task_id" : None,
+            "task_runtime" : runtime
+        }
+    
+    current_runtime = runtime[task.task_id]
+
+    runtime[task.task_id] = current_runtime.model_copy(
+        update={
+            "status" : "running",
+            "attempts" : current_runtime.attempts+1,
+        }
+    )
+
+    return {
+        "cur_task_id" : task.task_id,
+        "task_runtime" : runtime,
+    }
+
+
+def update_task_result(state : PlannerState, task_id : str, success : bool,
+                    result : str | None = None, error : str | None = None, output_files=None):
+    
+    runtime = dict(state.task_runtime)
+
+    current_runtime = runtime[task_id]
+
+    runtime[task_id] = current_runtime.model_copy(
+        update={
+            "status" : "success" if success else "failed",
+            "result" : result,
+            "error" : error,
+            "output_files" : output_files or [],
+        }
+    )
+
+    return {
+        "task_runtime" : runtime,
+        "cur_task_id" : None,
+    }
