@@ -1,5 +1,5 @@
 from states.architect_state import ArchitectState
-from states.planner_state import PlannerPlan
+from states.planner_state import PlannerPlan, Task
 from pathlib import Path
 import re
 import json
@@ -238,6 +238,110 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
         "final_response" : final_state["messages"][-1].text,
     }
 
+
+def run_developer_task(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
+                    project_path : str, task : Task, project_id : str):
+    
+    project_path = str(Path(project_path).resolve())
+
+    allow_deployment = any(
+        keyword in user_request.lower()
+        for keyword in (
+            "deploy",
+            "docker",
+            "container",
+            "kubernetes",
+            "k8s",
+            "helm",
+            "terraform",
+        )
+    )
+
+
+    developer_agent = get_developer_agent(project_path, allow_deployment)
+
+    config = {
+        "configurable" : {
+            "thread_id" : f"developer-{project_id}-{task.task_id}"
+        }
+    }
+
+    initial_state = {
+        "messages" : [
+            HumanMessage(content=f"""
+            ORIGINAL USER REQUIREMENTS:
+            {user_request}
+
+            CURRENT TASK:
+            {task.model_dump_json(indent=2)}
+
+            PROJECT PLAN:
+            {plan.model_dump_json(indent=2)}
+
+            TECHNICAL ARCHITECTURE:
+            {architecture.model_dump_json(indent=2)}
+
+            PROJECT WORKSPACE:
+            {project_path}
+
+            Implement ONLY the current task.
+
+            Respect the existing architecture and project requirements.
+            Do not implement unrelated tasks.
+            """)
+        ],
+        "user_request" : user_request,
+        "project_path" : project_path,
+        "planner_plan" : plan.model_dump(),
+        "architecture" : architecture.model_dump()
+    }
+
+    result = developer_agent.invoke(
+        initial_state,
+        config=config,
+        version="v2"
+    )
+
+    while result.interrupts:
+        decisions = {}
+
+        for item in result.interrupts:
+            
+            command = (
+                item.value.get("args", {})
+                .get("command", "")
+                .lower()
+            )
+
+            if (not allow_deployment and any (term in command for term in BLOCKED_DEPLOY_TERMS)):
+                decisions[item.id] = {
+                    "type" : "reject",
+                    "message" : "Deployment commands are not allowed",
+                }
+
+            elif BLOCKED_TEST_PATTERN.search(command):
+                decisions[item.id] = {
+                    "type" : "reject",
+                    "message" : "Testing is handled by the QA Agent.",
+                }
+            
+            else:
+                decisions[item.id] = cli_approval_handler(item)
+        
+        result = developer_agent.invoke(
+            Command(resume=decisions),
+            config=config,
+            version="v2"
+        )
+    
+    final_state = result.value
+
+    last_message = final_state["messages"][-1]
+
+    return {
+        "messages" : final_state["messages"],
+        "final_response" : str(last_message.content),
+    }
 
 
 # if __name__ == "__main__":

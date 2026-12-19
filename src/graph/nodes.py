@@ -2,7 +2,7 @@ from states.planner_state import PlannerState
 
 from agents.planner import call_planner_agent
 from agents.architect import design_architecture
-from agents.developer import call_developer_agent, cli_approval_handler
+from agents.developer import *
 from agents.qa import call_qa_agent
 from agents.reviewer import call_reviewer_agent
 
@@ -219,3 +219,60 @@ def update_task_result(state : PlannerState, task_id : str, success : bool,
         "task_runtime" : runtime,
         "cur_task_id" : None,
     }
+
+
+
+def get_current_task(state : PlannerState):
+    if state.cur_task_id is None:
+        raise ValueError("No task is currently selected.")
+    
+    for task in state.plan.tasks:
+        if task.task_id==state.cur_task_id:
+            return task
+    
+    raise ValueError(f"Task {state.cur_task_id} was not found in the plan.")
+
+
+
+def create_single_task_plan(state : PlannerState):
+    current_task = get_current_task(state)
+
+    return state.plan.model_copy(
+        update={
+            "tasks" : [current_task]
+        }
+    )
+
+
+
+
+
+def developer_task_node(state : PlannerState):
+    task = get_current_task(state)
+
+    single_task_plan = create_single_task_plan(state)
+
+    try:
+        result = run_developer_task(
+            user_request=state.user_request,
+            plan=single_task_plan,
+            architecture=state.architecture,
+            project_path=state.project_path,
+            task=task,
+        )
+
+        return update_task_result(
+            state=state,
+            task_id=task.task_id,
+            success=True,
+            result=str(result),
+        )
+    
+    except Exception as error:
+
+        return update_task_result(
+            state=state,
+            task_id=task.task_id,
+            success=False,
+            result=str(error),
+        )
