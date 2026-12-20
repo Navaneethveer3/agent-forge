@@ -217,7 +217,6 @@ def update_task_result(state : PlannerState, task_id : str, success : bool,
 
     return {
         "task_runtime" : runtime,
-        "cur_task_id" : None,
     }
 
 
@@ -276,3 +275,102 @@ def developer_task_node(state : PlannerState):
             success=False,
             result=str(error),
         )
+    
+
+
+def route_after_task(state : PlannerState):
+    task_id = state.cur_task_id
+
+    if task_id is None:
+        return "dispatch"
+    
+    runtime = state.task_runtime[task_id]
+    
+    if runtime.status=="success":
+        return "dispatch"
+    
+    if runtime.status=="failed":
+        if runtime.attempts<runtime.max_attempts:
+            return "retry"
+        
+        return "dispatch"
+    
+    return "dispatch"
+
+
+def prepare_task_retry_node(state : PlannerState):
+    task_id = state.cur_task_id
+    runtime = state.task_runtime[task_id]
+
+    feedback = f"""
+    The previous execution attempt failed.
+
+    ERROR:
+    {runtime.error}
+
+    PREVIOUS RESULT:
+    {runtime.result}
+
+    Please investigate the error and correct the implementation.
+    Continue working only on task {task_id}.
+    """
+
+    return {
+        "task_retry_feedback" : feedback,
+    }
+
+
+
+
+def route_task_dispatcher(state : PlannerState):
+    completion = check_task_completion(state)
+
+    if completion=="completed":
+        return "qa"
+    
+    if completion=="failed":
+        return "failure"
+    
+    return "execute_task"
+
+
+
+def workflow_failure_node(state : PlannerState):
+    failed_tasks = []
+    blocked_tasks = []
+
+    for task_id, runtime in state.task_runtime.items():
+        if runtime.status=="failed":
+            failed_tasks.append(
+                f"{task_id}: {runtime.error}"
+            )
+        
+        elif runtime.status=="blocked":
+            blocked_tasks.append(task_id)
+    
+
+    failure_message = "Development workflow could not complete"
+
+    if failed_tasks:
+        failure_message += (
+            "\nFailed Tasks:\n"
+            + "\n".join(failed_tasks)
+        )
+    
+    if blocked_tasks:
+        failure_message += (
+            "\nBlocked Tasks:\n"
+            + "\n".join(blocked_tasks)
+        )
+    
+    return {
+        "overall_status" : "failed",
+        "developer_result" : failure_message,
+    }
+
+
+
+def development_completed_node(state : PlannerState):
+    return {
+        "developer_result" : "All development tasks completed successfully."
+    }

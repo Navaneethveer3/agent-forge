@@ -37,3 +37,19 @@ def get_next_task(state : PlannerState):
         
     return None, runtime
 
+
+def check_task_completion(state : PlannerState):
+    runtime = state.task_runtime
+
+    statuses = [
+        task_runtime.status
+        for task_runtime in runtime.values()
+    ]
+
+    if all(status=="success" for status in statuses):
+        return "completed"
+    
+    if any(status=="failed" or status=="blocked" for status in statuses):
+        return "failed"
+    
+    return "continue"

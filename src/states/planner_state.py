@@ -57,3 +57,4 @@ class PlannerState(BaseModel):
     developer_result : str | None = None
     correction_attempts : int = 0
     correction_request : str | None = None
+    task_retry_feedback : str | None = None
