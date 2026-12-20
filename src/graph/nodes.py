@@ -36,11 +36,13 @@ def developer_node(state : PlannerState):
         architecture=state.architecture,
         project_path=state.project_path,
         approval_handler=cli_approval_handler,
-        correction_request=state.correction_request
+        correction_request=state.correction_request,
+        verified_environment=state.verified_environment,
     )
 
     return {
         "developer_result" : developer_state["final_response"],
+        "verified_environment" : developer_state["verified_environment"],
     }
 
 def architect_node(state : PlannerState):
@@ -217,6 +219,7 @@ def update_task_result(state : PlannerState, task_id : str, success : bool,
 
     return {
         "task_runtime" : runtime,
+        "task_retry_feedback" : None,
     }
 
 
@@ -258,14 +261,19 @@ def developer_task_node(state : PlannerState):
             architecture=state.architecture,
             project_path=state.project_path,
             task=task,
+            project_id=state.project_id,
+            correction_request=state.task_retry_feedback,
+            verified_environment=state.verified_environment,
         )
 
-        return update_task_result(
+        update = update_task_result(
             state=state,
             task_id=task.task_id,
             success=True,
-            result=str(result),
+            result=result["final_response"],
         )
+        update["verified_environment"] = result["verified_environment"]
+        return update
     
     except Exception as error:
 
@@ -273,7 +281,7 @@ def developer_task_node(state : PlannerState):
             state=state,
             task_id=task.task_id,
             success=False,
-            result=str(error),
+            error=str(error),
         )
     
 
@@ -300,22 +308,31 @@ def route_after_task(state : PlannerState):
 
 def prepare_task_retry_node(state : PlannerState):
     task_id = state.cur_task_id
-    runtime = state.task_runtime[task_id]
+    runtime = dict(state.task_runtime)
+    current = runtime[task_id]
+
+    runtime[task_id] = current.model_copy(
+        update={
+            "status" : "running",
+            "attempts" : current.attempts + 1,
+        }
+    )
 
     feedback = f"""
     The previous execution attempt failed.
 
     ERROR:
-    {runtime.error}
+    {current.error}
 
     PREVIOUS RESULT:
-    {runtime.result}
+    {current.result}
 
     Please investigate the error and correct the implementation.
     Continue working only on task {task_id}.
     """
 
     return {
+        "task_runtime" : runtime,
         "task_retry_feedback" : feedback,
     }
 

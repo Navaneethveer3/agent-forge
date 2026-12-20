@@ -79,6 +79,8 @@ def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : A
         "messages" : [HumanMessage(message)]
     })
 
+    print("\n\n---REVIEWER AGENT CALLED---")
+
     return response["structured_response"]
 
 

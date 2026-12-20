@@ -58,3 +58,4 @@ class PlannerState(BaseModel):
     correction_attempts : int = 0
     correction_request : str | None = None
     task_retry_feedback : str | None = None
+    verified_environment : str | None = None

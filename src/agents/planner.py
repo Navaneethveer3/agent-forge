@@ -93,6 +93,9 @@ def call_planner_agent(query : str, project_mode : str = "new", project_path : s
         messages=response["messages"],
     )
 
+
+    print("\n\n ---PLANNER AGENT CALLED---")
+
     return planner_state
 
 # if __name__ == "__main__":

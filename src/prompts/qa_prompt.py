@@ -26,6 +26,8 @@ TESTING GUIDELINES:
 - Avoid unnecessarily duplicating existing test cases.
 - Create or modify test files when required.
 - Execute the tests and inspect their actual output.
+- Host OS is Windows (`cmd.exe`): do NOT pipe `echo "a\nb"` into interactive CLI scripts (`cmd.exe` does not interpret `\n`, and interactive `while True` loops may hang until timeout on EOF).
+- To test interactive CLI programs (`input()`), always use `pytest` / `unittest` with `unittest.mock.patch("builtins.input", ...)` or `subprocess.run(..., input="...\n", text=True, timeout=10)` inside automated test files, never raw `echo ... | python ...` commands.
 - Do not claim that a test passed unless you have verified its result.
 - If tests cannot be executed, clearly explain why.
 - Distinguish confirmed defects from unverified behavior.

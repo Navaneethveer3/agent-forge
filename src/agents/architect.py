@@ -31,6 +31,8 @@ def design_architecture(plan : PlannerPlan, user_request : str):
 
     response = agent.invoke({"messages" : [HumanMessage(message)]})
 
+    print("\n\n ---ARCHITECT AGENT CALLED---")
+
     return response["structured_response"]
 
 # plan = call_planner_agent(query="create an attendance management application.")

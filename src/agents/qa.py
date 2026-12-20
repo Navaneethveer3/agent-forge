@@ -92,6 +92,8 @@ def call_qa_agent(user_request : str, plan : PlannerPlan, architecture : Archite
         "messages" : [HumanMessage(message)]
     })
 
+    print("\n\n---QA AGENT CALLED---")
+
     return response["structured_response"]
 
 

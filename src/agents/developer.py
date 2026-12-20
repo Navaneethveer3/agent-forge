@@ -127,7 +127,8 @@ def get_developer_agent(project_path : str, allow_deployment : bool = False):
 
 
 def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                        project_path : str, approval_handler, correction_request : str=None):
+                        project_path : str, approval_handler, correction_request : str=None,
+                        verified_environment : str | None = None):
 
     project_path = str(Path(project_path).resolve())
 
@@ -179,6 +180,8 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
             HOST OS: Windows (cmd.exe)
 
             DEPLOYMENT REQUESTED: {allow_deployment}
+
+            ENVIRONMENT STATUS: {f"ALREADY VERIFIED ({verified_environment}). Do NOT re-run python --version or prerequisite checks." if verified_environment else "NOT VERIFIED"}
 
             CORRECTION REQUEST :
             {correction_request or "This is the initial implementation. No previous corrections."}
@@ -233,14 +236,27 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
     
     final_state = result.value
 
+    if not verified_environment:
+        for msg in final_state["messages"]:
+            if getattr(msg, "name", None) == "execute":
+                output = msg.text if hasattr(msg, "text") else str(msg.content)
+                if "Exit code:" not in output and "Command failed" not in output:
+                    verified_environment = output.strip()
+                    break
+    
+
+    print("\n\n---BULK DEVELOPER AGENT CALLED---")
+
     return {
         "messages" : final_state["messages"],
         "final_response" : final_state["messages"][-1].text,
+        "verified_environment" : verified_environment,
     }
 
 
 def run_developer_task(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                    project_path : str, task : Task, project_id : str):
+                    project_path : str, task : Task, project_id : str, correction_request : str=None,
+                    verified_environment : str | None = None):
     
     project_path = str(Path(project_path).resolve())
 
@@ -283,6 +299,15 @@ def run_developer_task(user_request : str, plan : PlannerPlan, architecture : Ar
 
             PROJECT WORKSPACE:
             {project_path}
+
+            HOST OS: Windows (cmd.exe)
+
+            DEPLOYMENT REQUESTED: {allow_deployment}
+
+            ENVIRONMENT STATUS: {f"ALREADY VERIFIED ({verified_environment}). Do NOT re-run python --version or prerequisite checks." if verified_environment else "NOT VERIFIED"}
+
+            ADDITIONAL CORRECTION FEEDBACK:
+            {correction_request or "No previous execution feedback."}
 
             Implement ONLY the current task.
 
@@ -338,9 +363,20 @@ def run_developer_task(user_request : str, plan : PlannerPlan, architecture : Ar
 
     last_message = final_state["messages"][-1]
 
+    if not verified_environment:
+        for msg in final_state["messages"]:
+            if getattr(msg, "name", None) == "execute":
+                output = msg.text if hasattr(msg, "text") else str(msg.content)
+                if "Exit code:" not in output and "Command failed" not in output:
+                    verified_environment = output.strip()
+                    break
+        
+    print("\n\n---INDIVIDUAL DEVELOPER AGENT CALLED---")
+
     return {
         "messages" : final_state["messages"],
-        "final_response" : str(last_message.content),
+        "final_response" : last_message.text,
+        "verified_environment" : verified_environment,
     }
 
 

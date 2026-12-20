@@ -6,7 +6,8 @@ def initialize_task_runtime(state : PlannerState):
     runtime = {}
 
     for task in state.plan.tasks:
-        runtime[task.task_id] = TaskRuntime(status="pending")
+        if task.agent == "developer":
+            runtime[task.task_id] = TaskRuntime(status="pending")
     
     return runtime
 
@@ -15,6 +16,9 @@ def get_next_task(state : PlannerState):
     runtime = dict(state.task_runtime)
     
     for task in tasks:
+        if task.task_id not in runtime:
+            continue
+
         task_runtime = runtime[task.task_id]
 
         if task_runtime.status!="pending":
@@ -23,6 +27,7 @@ def get_next_task(state : PlannerState):
         dependency_statuses = [
             runtime[dependency].status
             for dependency in task.dependencies
+            if dependency in runtime
         ]
 
         if any(status in ("failed", "blocked")
