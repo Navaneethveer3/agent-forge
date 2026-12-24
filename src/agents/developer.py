@@ -1,3 +1,4 @@
+from langchain_core.runnables import RunnableConfig
 from states.architect_state import ArchitectState
 from states.planner_state import PlannerPlan, Task
 from pathlib import Path
@@ -119,7 +120,6 @@ def get_developer_agent(project_path : str, allow_deployment : bool = False):
         tools=file_tools,
         state_schema=DeveloperState,
         middleware=middleware,
-        checkpointer=InMemorySaver(),
     )
 
     return agent
@@ -127,8 +127,8 @@ def get_developer_agent(project_path : str, allow_deployment : bool = False):
 
 
 def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                        project_path : str, approval_handler, correction_request : str=None,
-                        verified_environment : str | None = None):
+                        project_path : str, approval_handler=None, correction_request : str=None,
+                        verified_environment : str | None = None, config : RunnableConfig = None):
 
     project_path = str(Path(project_path).resolve())
 
@@ -156,11 +156,6 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
 
     developer_agent = get_developer_agent(project_path, allow_deployment)
 
-    config = {
-        "configurable" : {
-            "thread_id" : f"developer-{Path(project_path).name}"
-        }
-    }
 
     initial_state = {
         "messages" : [
@@ -196,45 +191,10 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
         "architecture" : architecture.model_dump()
     }
 
-    result = developer_agent.invoke(
+    final_state = developer_agent.invoke(
         initial_state,
         config=config,
-        version="v2"
     )
-
-    while result.interrupts:
-        decisions = {}
-
-        for item in result.interrupts:
-            
-            command = (
-                item.value.get("args", {})
-                .get("command", "")
-                .lower()
-            )
-
-            if (not allow_deployment and any (term in command for term in BLOCKED_DEPLOY_TERMS)):
-                decisions[item.id] = {
-                    "type" : "reject",
-                    "message" : "Deployment commands are not allowed",
-                }
-
-            elif BLOCKED_TEST_PATTERN.search(command):
-                decisions[item.id] = {
-                    "type" : "reject",
-                    "message" : "Testing is handled by the QA Agent.",
-                }
-            
-            else:
-                decisions[item.id] = approval_handler(item)
-        
-        result = developer_agent.invoke(
-            Command(resume=decisions),
-            config=config,
-            version="v2"
-        )
-    
-    final_state = result.value
 
     if not verified_environment:
         for msg in final_state["messages"]:
@@ -256,7 +216,7 @@ def call_developer_agent(user_request : str, plan : PlannerPlan, architecture : 
 
 def run_developer_task(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
                     project_path : str, task : Task, project_id : str, correction_request : str=None,
-                    verified_environment : str | None = None):
+                    verified_environment : str | None = None, config : RunnableConfig = None):
     
     project_path = str(Path(project_path).resolve())
 
@@ -276,11 +236,6 @@ def run_developer_task(user_request : str, plan : PlannerPlan, architecture : Ar
 
     developer_agent = get_developer_agent(project_path, allow_deployment)
 
-    config = {
-        "configurable" : {
-            "thread_id" : f"developer-{project_id}-{task.task_id}"
-        }
-    }
 
     initial_state = {
         "messages" : [
@@ -321,45 +276,10 @@ def run_developer_task(user_request : str, plan : PlannerPlan, architecture : Ar
         "architecture" : architecture.model_dump()
     }
 
-    result = developer_agent.invoke(
+    final_state = developer_agent.invoke(
         initial_state,
         config=config,
-        version="v2"
     )
-
-    while result.interrupts:
-        decisions = {}
-
-        for item in result.interrupts:
-            
-            command = (
-                item.value.get("args", {})
-                .get("command", "")
-                .lower()
-            )
-
-            if (not allow_deployment and any (term in command for term in BLOCKED_DEPLOY_TERMS)):
-                decisions[item.id] = {
-                    "type" : "reject",
-                    "message" : "Deployment commands are not allowed",
-                }
-
-            elif BLOCKED_TEST_PATTERN.search(command):
-                decisions[item.id] = {
-                    "type" : "reject",
-                    "message" : "Testing is handled by the QA Agent.",
-                }
-            
-            else:
-                decisions[item.id] = cli_approval_handler(item)
-        
-        result = developer_agent.invoke(
-            Command(resume=decisions),
-            config=config,
-            version="v2"
-        )
-    
-    final_state = result.value
 
     last_message = final_state["messages"][-1]
 

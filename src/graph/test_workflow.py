@@ -1,7 +1,10 @@
 from pathlib import Path
 
-from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
 
+from agents.developer import BLOCKED_DEPLOY_TERMS, BLOCKED_TEST_PATTERN, cli_approval_handler
+from agents.qa import BLOCKED_QA_SHELL_PATTERN
 from graph.workflow import build_workflow
 
 from states.planner_state import PlannerState
@@ -11,7 +14,6 @@ from states.planner_state import PlannerState
 
 project_path = str(Path(r"C:\Users\navan\Downloads\software_team\workspaces").resolve())
 
-workflow = build_workflow(checkpointer=InMemorySaver())
 
 user_request = """
     I want to build a simple task management application where I can manage my daily activities.
@@ -27,6 +29,11 @@ user_request = """
     Make sure the application handles invalid inputs properly and does not crash when something goes wrong. I would also like a clean interface and proper error messages whenever an operation fails.
     """
 
+Path("data").mkdir(
+    parents=True,
+    exist_ok=True,
+)
+
 
 initial_state = PlannerState(
     user_request=user_request,
@@ -40,22 +47,93 @@ config = {
     }
 }
 
-result = workflow.invoke(initial_state, config=config)
+allow_deployment = any(
+    keyword in user_request.lower()
+    for keyword in ("deploy", "docker", "container", "kubernetes", "k8s", "helm", "terraform")
+)
 
-print("\nPROJECT PLAN :")
-print(result["plan"])
+with SqliteSaver.from_conn_string("data/checkpoints.sqlite") as checkpointer:
 
-print("\nARCHITECTURE :")
-print(result["architecture"])
+    workflow = build_workflow(checkpointer=checkpointer)
 
-print("\nDEVELOPER :")
-print(result["developer_result"])
+    # snapshot = workflow.get_state(config)
 
-print("\nQA REPORT :")
-print(result["qa_report"])
+    # print("Current state : ")
+    # print(snapshot.values)
 
-print("\nREVIEWER REPORT :")
-print(result["reviewer_report"])
+    # print("Next nodes : ")
+    # print(snapshot.next)
+    
+    # print("Checkpoint config : ")
+    # print(snapshot.config)
 
-print("\nHOW TO RUN :")
-print(result.get("run_instructions") or "Workflow did not complete; see QA/Reviewer reports above.")
+    result = workflow.invoke(initial_state, config=config, version="v2")
+
+    while result.interrupts:
+        active_nodes = workflow.get_state(config).next
+        decisions = {}
+
+        for item in result.interrupts:
+            tool_name = item.value.get("name", "")
+            cmd = item.value.get("args", {}).get("command", "")
+
+            if any(n in active_nodes for n in ("developer_task", "developer_correction")) and tool_name == "execute":
+                cmd_lower = cmd.lower()
+                if not allow_deployment and any(term in cmd_lower for term in BLOCKED_DEPLOY_TERMS):
+                    decisions[item.id] = {
+                        "type": "reject",
+                        "message": "Deployment commands are not allowed",
+                    }
+                    continue
+                if BLOCKED_TEST_PATTERN.search(cmd_lower):
+                    decisions[item.id] = {
+                        "type": "reject",
+                        "message": "Testing is handled by the QA Agent.",
+                    }
+                    continue
+
+            if "qa" in active_nodes and tool_name == "execute" and BLOCKED_QA_SHELL_PATTERN.search(cmd):
+                print(f"REJECTED QA SHELL FILE OPERATION: {cmd[:120]}")
+                decisions[item.id] = {
+                    "type": "reject",
+                    "message": (
+                        "Do not use mkdir, python -c, node -e, or shell file commands. "
+                        "write_test_files creates tests/ automatically. "
+                        "Write your test files under tests/ using write_test_files, "
+                        "then run them with pytest, python -m unittest discover -s tests, or node tests/<file>.mjs."
+                    ),
+                }
+                continue
+
+            decisions[item.id] = cli_approval_handler(item)
+
+        result = workflow.invoke(
+            Command(resume=decisions),
+            config=config,
+            version="v2",
+        )
+
+    final_state = result.value
+
+    print("\n========== WORKFLOW RESULT ==========")
+    print("Project ID:", final_state.project_id)
+    print("Overall Status:", final_state.overall_status)
+    print("Developer Result:", final_state.developer_result)
+
+    print("\nPROJECT PLAN :")
+    print(final_state.plan)
+
+    print("\nARCHITECTURE :")
+    print(final_state.architecture)
+
+    print("\nDEVELOPER :")
+    print(final_state.developer_result)
+
+    print("\nQA REPORT :")
+    print(final_state.qa_report)
+
+    print("\nREVIEWER REPORT :")
+    print(final_state.reviewer_report)
+
+    print("\nHOW TO RUN :")
+    print(final_state.run_instructions or "Workflow did not complete; see QA/Reviewer reports above.")

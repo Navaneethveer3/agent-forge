@@ -1,3 +1,4 @@
+from langchain_core.runnables.config import RunnableConfig
 import re
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
@@ -89,19 +90,13 @@ def get_qa_agent(project_path : str):
         system_prompt=prompt,
         middleware=middleware,
         response_format=QAReport,
-        checkpointer=InMemorySaver(),
     )
 
 def call_qa_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                project_path : str, verified_environment : str | None = None):
+                project_path : str, verified_environment : str | None = None, config : RunnableConfig = None):
     
     agent = get_qa_agent(project_path)
 
-    config = {
-        "configurable" : {
-            "thread_id" : f"qa-{Path(project_path).name}"
-        }
-    }
 
     message = f"""
     ORIGINAL USER REQUIREMENTS:
@@ -129,37 +124,11 @@ def call_qa_agent(user_request : str, plan : PlannerPlan, architecture : Archite
 
     response = agent.invoke({
         "messages" : [HumanMessage(message)]
-    }, config=config, version="v2")
-
-
-    while response.interrupts:
-        decisions = {}
-        for item in response.interrupts:
-            tool_name = item.value.get("name", "")
-            cmd = item.value.get("args", {}).get("command", "")
-            if tool_name == "execute" and BLOCKED_QA_SHELL_PATTERN.search(cmd):
-                print(f"REJECTED QA SHELL FILE OPERATION: {cmd[:120]}")
-                decisions[item.id] = {
-                    "type": "reject",
-                    "message": (
-                        "Do not use mkdir, python -c, node -e, or shell file commands. "
-                        "write_test_files creates tests/ automatically. "
-                        "Write your test files under tests/ using write_test_files, "
-                        "then run them with pytest, python -m unittest discover -s tests, or node tests/<file>.mjs."
-                    ),
-                }
-            else:
-                decisions[item.id] = cli_approval_handler(item)
-
-        response = agent.invoke(
-            Command(resume=decisions),
-            config=config,
-            version="v2"
-        )
+    }, config=config)
 
     print("\n\n---QA AGENT CALLED---")
 
-    return response.value["structured_response"]
+    return response["structured_response"]
 
 
 

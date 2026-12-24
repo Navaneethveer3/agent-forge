@@ -1,3 +1,5 @@
+from langchain_core.runnables import RunnableConfig
+from langgraph.errors import GraphBubbleUp
 from states.planner_state import PlannerState
 
 from agents.planner import call_planner_agent
@@ -28,7 +30,7 @@ def planner_node(state : PlannerState):
     }
 
 
-def developer_node(state : PlannerState):
+def developer_node(state : PlannerState, config : RunnableConfig):
 
     developer_state = call_developer_agent(
         user_request=state.user_request,
@@ -38,6 +40,7 @@ def developer_node(state : PlannerState):
         approval_handler=cli_approval_handler,
         correction_request=state.correction_request,
         verified_environment=state.verified_environment,
+        config=config,
     )
 
     return {
@@ -57,7 +60,7 @@ def architect_node(state : PlannerState):
     }
 
 
-def qa_node(state : PlannerState):
+def qa_node(state : PlannerState, config : RunnableConfig):
 
     qa_report = call_qa_agent(
         user_request=state.user_request,
@@ -65,6 +68,7 @@ def qa_node(state : PlannerState):
         architecture=state.architecture,
         project_path=state.project_path,
         verified_environment=state.verified_environment,
+        config=config,
     )
 
     return {
@@ -72,13 +76,14 @@ def qa_node(state : PlannerState):
     }
 
 
-def reviewer_node(state : PlannerState):
+def reviewer_node(state : PlannerState, config : RunnableConfig):
 
     reviewer_report = call_reviewer_agent(
         user_request=state.user_request,
         plan=state.plan,
         architecture=state.architecture,
-        project_path=state.project_path
+        project_path=state.project_path,
+        config=config,
     )
 
     return {
@@ -246,7 +251,7 @@ def create_single_task_plan(state : PlannerState):
 
 
 
-def developer_task_node(state : PlannerState):
+def developer_task_node(state : PlannerState, config : RunnableConfig):
     task = get_current_task(state)
 
     single_task_plan = create_single_task_plan(state)
@@ -261,6 +266,7 @@ def developer_task_node(state : PlannerState):
             project_id=state.project_id,
             correction_request=state.task_retry_feedback,
             verified_environment=state.verified_environment,
+            config=config,
         )
 
         update = update_task_result(
@@ -273,6 +279,9 @@ def developer_task_node(state : PlannerState):
         update["verified_environment"] = result["verified_environment"]
         return update
     
+    except GraphBubbleUp:
+        raise
+
     except Exception as error:
 
         return update_task_result(

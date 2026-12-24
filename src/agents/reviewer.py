@@ -1,3 +1,4 @@
+from langchain_core.runnables.config import RunnableConfig
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langgraph.types import Command
 from langgraph.checkpoint.memory import InMemorySaver
@@ -73,20 +74,14 @@ def get_reviewer_agent(project_path : str):
         system_prompt=prompt,
         middleware=middleware,
         response_format=ReviewerReport,
-        checkpointer=InMemorySaver(),
     )
 
 
 def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : ArchitectState,
-                        project_path : str):
+                        project_path : str, config : RunnableConfig):
     
     agent = get_reviewer_agent(project_path)
 
-    config = {
-        "configurable" : {
-            "thread_id" : f"reviewer-{Path(project_path).name}"
-        }
-    }
 
     message = f"""
     ORIGINAL USER REQUIREMENTS:
@@ -112,23 +107,11 @@ def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : A
 
     response = agent.invoke({
         "messages" : [HumanMessage(message)]
-    }, config=config, version="v2")
-
-    while response.interrupts:
-        decisions = {
-            item.id: cli_approval_handler(item)
-            for item in response.interrupts
-        }
-
-        response = agent.invoke(
-            Command(resume=decisions),
-            config=config,
-            version="v2"
-        )
+    }, config=config)
 
     print("\n\n---REVIEWER AGENT CALLED---")
 
-    return response.value["structured_response"]
+    return response["structured_response"]
 
 
 
