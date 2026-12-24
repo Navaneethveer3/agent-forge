@@ -142,3 +142,25 @@ def build_workflow(checkpointer=None):
 
     return builder.compile(checkpointer=checkpointer)
 
+
+def resume_workflow(workflow, thread_id : str):
+    config = {
+        "configurable" : {
+            "thread_id" : thread_id
+        }
+    }
+
+    snapshot = workflow.get_state(config)
+
+    if not snapshot.values:
+        raise ValueError("No saved workflow state found.")
+    
+    if not snapshot.next:
+        return {
+            "status" : "completed",
+            "state" : snapshot.values
+        }
+    
+    result = workflow.invoke(None, config=config)
+
+    return result
