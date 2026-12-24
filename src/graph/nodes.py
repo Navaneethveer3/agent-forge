@@ -63,7 +63,8 @@ def qa_node(state : PlannerState):
         user_request=state.user_request,
         plan=state.plan,
         architecture=state.architecture,
-        project_path=state.project_path
+        project_path=state.project_path,
+        verified_environment=state.verified_environment,
     )
 
     return {
@@ -90,7 +91,7 @@ def correction_node(state : PlannerState):
     feedback = []
 
     if state.qa_report:
-        if state.qa_report.overall_status!="passed":
+        if state.qa_report.overall_status!="success":
             feedback.append("QA FINDINGS : ")
             feedback.extend(
                 f"- {defect}"
@@ -131,20 +132,16 @@ def correction_node(state : PlannerState):
 
 
 def route_after_review(state : PlannerState):
-    qa_passed = (
-        state.qa_report is not None
-        and state.qa_report.overall_status=="passed"
-    )
+    qa_status = state.qa_report.overall_status if state.qa_report else None
+    review_status = state.reviewer_report.overall_status if state.reviewer_report else None
+    print(f"\n[Review Gate] QA={qa_status}, Reviewer={review_status}, CorrectionAttempts={state.correction_attempts}")
 
-    review_approved = (
-        state.reviewer_report is not None
-        and state.reviewer_report.overall_status
-        in ["approved", "approved_with_suggestions"]
-    )
+    qa_passed = qa_status == "success"
+    review_approved = review_status in ["approved", "approved_with_suggestions"]
 
     if qa_passed and review_approved:
         return "complete"
-    elif state.correction_attempts>=3:
+    elif state.correction_attempts >= 2:
         return "human_review"
     return "correction"
 
@@ -272,6 +269,7 @@ def developer_task_node(state : PlannerState):
             success=True,
             result=result["final_response"],
         )
+        update["developer_result"] = result["final_response"]
         update["verified_environment"] = result["verified_environment"]
         return update
     

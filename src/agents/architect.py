@@ -7,7 +7,7 @@ from states.architect_state import ArchitectState
 from prompts.architect_prompt import get_architect_prompt
 from agents.planner import call_planner_agent
 
-model = get_model()
+model = get_model("gemini-3-flash-preview")
 prompt = get_architect_prompt()
 
 def get_architect_agent():

@@ -13,10 +13,14 @@ load_dotenv()
 
 
 def get_model(model_name : str = None):
+    thinking_level = "low"
     if model_name is None:
-        model_name = "gemini-3.1-flash-lite"
+        model_name = "gemini-3.5-flash-lite"
+    if model_name.startswith("gemma"):
+        thinking_level = None
     model = ChatGoogleGenerativeAI(
         model= model_name,
-        thinking_level="low",
+        thinking_level=thinking_level,
     )
     return model
+

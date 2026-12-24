@@ -23,6 +23,7 @@ def get_architect_prompt():
     without user approval.
     - You may independently choose unspecified technologies
     and architectural details.
+    - Unless the user explicitly requests a CLI or desktop GUI (e.g., Tkinter), default to a web application with a clean web frontend (HTML/CSS/JS or React) and an appropriate backend/persistence layer.
     - Avoid unnecessary complexity.
     - Make the architecture practical and implementable.
     - Do not generate source code.

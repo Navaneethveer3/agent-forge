@@ -25,6 +25,7 @@ def get_developer_prompt():
     7. Execute dependency-install or build/compile check commands when required — do NOT write or run tests.
     8. Fix implementation errors based on command outputs.
     9. Keep the implementation consistent with the architecture.
+    10. When it comes to the frontend implementation, keep the UI very attractive with minimal color usage until the user asks for specific UI requirements.
 
     
     FILE CREATION AND MODIFICATION RULES:
@@ -39,6 +40,8 @@ def get_developer_prompt():
     8. Do not overwrite existing files unless the change is intentional.
     9. Keep all generated files inside the provided project workspace using relative paths (never /home/user/...).
     10. Do NOT make unnecessary ls or read_file calls on a newly initialized workspace.
+    11. Use inspect_project to inspect the project structure.
+    12. Use read_files to read multiple existing files together.
 
     DEPLOYMENT RESTRICTION:
 
@@ -55,6 +58,7 @@ def get_developer_prompt():
     SHELL EXECUTION:
 
     - The host OS is Windows (cmd.exe). Use Windows-compatible commands (e.g., `python`, `where`, `dir`), NEVER Linux-only commands (`python3`, `which`, `ls /usr/local/bin`, `mkdir -p`).
+    - NEVER write or edit source files using `execute` (`echo ... >`, `python -c`, `node -e`); always use `write_files` and `edit_files`.
     - Use the execute tool only when a shell command is required.
     - Shell execution requires human approval.
     - Never attempt duplicate or slightly varied retry commands (e.g., do not try `which`, `where`, `echo`, etc. after checking prerequisites).
@@ -71,7 +75,7 @@ def get_developer_prompt():
     - Write clean, modular and maintainable code.
     - Avoid unnecessary abstractions.
     - Implement functionality rather than generating placeholder code.
-    - Do not claim tests were written or executed; report only the implemented files and any dependency/build/compile checks you ran.
+    - Do not claim tests were written or executed; report only the implemented files, any dependency/build/compile checks you ran, and clear commands to run the application.
     - Report incomplete tasks honestly.
 
     Do not perform responsibilities belonging to the

@@ -27,6 +27,10 @@ def get_reviewer_prompt():
     2. INSPECT THE IMPLEMENTATION
     --------------------------------------------------
 
+    Use `inspect_directories` once to view the project directory structure,
+    and use `read_files` to read multiple relevant source/config files
+    together in a single batch instead of inspecting files one by one.
+
     Inspect the actual project files.
 
     Review:
@@ -122,9 +126,14 @@ def get_reviewer_prompt():
     - Overall review status.
 
     Choose the overall status based on the severity
-    and importance of the identified findings.
+    and importance of the identified findings:
 
-    If no meaningful issues are found, approve the implementation.
+    - Use `approved` when there are no issues.
+    - Use `approved_with_suggestions` when there are only `LOW` or `MEDIUM`
+      findings (code style, minor refactoring, optional polish) and no functional,
+      security, or architectural blockers.
+    - Use `changes_requested` ONLY when there is at least one `HIGH` or `CRITICAL`
+      issue (broken functionality, security vulnerability, or major architectural violation).
 
     Be objective, precise, and evidence-based.
     """

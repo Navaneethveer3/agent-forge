@@ -1,3 +1,6 @@
+from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langgraph.types import Command
+from langgraph.checkpoint.memory import InMemorySaver
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from deepagents.backends import LocalShellBackend
 from pathlib import Path
@@ -10,6 +13,8 @@ from states.reviewer_state import ReviewerReport
 
 from prompts.reviewer_prompt import get_reviewer_prompt
 from agents.base_model import get_model
+from agents.developer import cli_approval_handler
+from tools.reviewer_tools import create_reviewer_file_tools
 
 
 
@@ -21,6 +26,8 @@ prompt = get_reviewer_prompt()
 def get_reviewer_agent(project_path : str):
 
     project_path = str(Path(project_path).resolve())
+
+    tools = create_reviewer_file_tools(project_path)
 
     Path(project_path).mkdir(
         parents=True,
@@ -36,15 +43,37 @@ def get_reviewer_agent(project_path : str):
     middleware = [
         FilesystemMiddleware(
             backend=backend,
-            tools=["ls", "grep", "glob", "read_file"],
+            tools=["grep", "glob", "read_file"],
+        ),
+        HumanInTheLoopMiddleware(
+            interrupt_on={
+                "grep" : {
+                    "allowed_decisions" : [
+                        "approve", "reject"
+                    ]
+                },
+                "glob" : {
+                    "allowed_decisions" : [
+                        "approve", "reject"
+                    ]
+                },
+                "read_file" : {
+                    "allowed_decisions" : [
+                        "approve", "reject"
+                    ]
+                }
+            },
+            interrupt_mode="per_call"
         )
     ]
 
     return create_agent(
         model=model,
+        tools=tools,
         system_prompt=prompt,
         middleware=middleware,
         response_format=ReviewerReport,
+        checkpointer=InMemorySaver(),
     )
 
 
@@ -52,6 +81,12 @@ def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : A
                         project_path : str):
     
     agent = get_reviewer_agent(project_path)
+
+    config = {
+        "configurable" : {
+            "thread_id" : f"reviewer-{Path(project_path).name}"
+        }
+    }
 
     message = f"""
     ORIGINAL USER REQUIREMENTS:
@@ -77,11 +112,23 @@ def call_reviewer_agent(user_request : str, plan : PlannerPlan, architecture : A
 
     response = agent.invoke({
         "messages" : [HumanMessage(message)]
-    })
+    }, config=config, version="v2")
+
+    while response.interrupts:
+        decisions = {
+            item.id: cli_approval_handler(item)
+            for item in response.interrupts
+        }
+
+        response = agent.invoke(
+            Command(resume=decisions),
+            config=config,
+            version="v2"
+        )
 
     print("\n\n---REVIEWER AGENT CALLED---")
 
-    return response["structured_response"]
+    return response.value["structured_response"]
 
 
 

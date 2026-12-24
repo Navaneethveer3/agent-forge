@@ -6,7 +6,7 @@ from prompts.planner_prompt import get_planner_prompt
 from langchain.agents import create_agent
 from uuid import uuid4
 
-model = get_model()
+model = get_model("gemini-3-flash-preview")
 
 prompt = get_planner_prompt()
 
