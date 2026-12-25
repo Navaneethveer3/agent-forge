@@ -17,6 +17,7 @@ def planner_node(state : PlannerState):
 
     planner_state = call_planner_agent(
         query=state.user_request,
+        project_id=state.project_id,
         project_mode=state.project_mode,
         project_path=state.project_path
     )

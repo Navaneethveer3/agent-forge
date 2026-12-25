@@ -5,9 +5,10 @@ from langgraph.types import Command
 
 from agents.developer import BLOCKED_DEPLOY_TERMS, BLOCKED_TEST_PATTERN, cli_approval_handler
 from agents.qa import BLOCKED_QA_SHELL_PATTERN
-from graph.workflow import build_workflow
+from graph.workflow import build_workflow, start_new_project
 
 from states.planner_state import PlannerState
+from project_manager.service import update_project
 
 
 # project_path = str(Path(__file__).resolve().parent.parent/"workspaces")
@@ -35,17 +36,8 @@ Path("data").mkdir(
 )
 
 
-initial_state = PlannerState(
-    user_request=user_request,
-    project_mode="new",
-    project_path=project_path
-)
+initial_state, config = start_new_project(user_request=user_request, project_path=project_path)
 
-config = {
-    "configurable" : {
-        "thread_id" : "agent-forge-test-001"
-    }
-}
 
 allow_deployment = any(
     keyword in user_request.lower()
@@ -113,7 +105,14 @@ with SqliteSaver.from_conn_string("data/checkpoints.sqlite") as checkpointer:
             version="v2",
         )
 
+    
     final_state = result.value
+
+    if final_state.overall_status != "planning":
+        try:
+            update_project(final_state.project_id, final_state.overall_status)
+        except Exception as e:
+            raise ValueError(f"Cannot update the status for the project : {final_state.project_id}")
 
     print("\n========== WORKFLOW RESULT ==========")
     print("Project ID:", final_state.project_id)

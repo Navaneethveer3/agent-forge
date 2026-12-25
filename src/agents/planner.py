@@ -74,7 +74,7 @@ def validate_plan(plan : PlannerPlan):
     return True
 
 
-def call_planner_agent(query : str, project_mode : str = "new", project_path : str = None):
+def call_planner_agent(query : str, project_id : str, project_mode : str = "new", project_path : str = None):
     
     agent = get_planner_agent()
     response = agent.invoke({"messages" : [HumanMessage(query)]})
@@ -86,7 +86,7 @@ def call_planner_agent(query : str, project_mode : str = "new", project_path : s
     validate_plan(plan)
 
     planner_state = PlannerState(
-        project_id=str(uuid4()),
+        project_id=project_id,
         project_mode=project_mode,
         project_path=project_path,
         plan=plan,

@@ -6,6 +6,7 @@ from agents.base_model import get_model
 from states.planner_state import PlannerState
 
 from graph.nodes import *
+from project_manager.service import create_project
 
 
 
@@ -143,24 +144,20 @@ def build_workflow(checkpointer=None):
     return builder.compile(checkpointer=checkpointer)
 
 
-def resume_workflow(workflow, thread_id : str):
+def start_new_project(user_request : str, project_path : str):
+    project = create_project(project_path)
+
     config = {
         "configurable" : {
-            "thread_id" : thread_id
+            "thread_id" : project.thread_id
         }
     }
 
-    snapshot = workflow.get_state(config)
+    initial_state = {
+        "user_request" : user_request,
+        "project_id" : project.project_id,
+        "project_mode" : "new",
+        "project_path" : project.project_path,
+    }
 
-    if not snapshot.values:
-        raise ValueError("No saved workflow state found.")
-    
-    if not snapshot.next:
-        return {
-            "status" : "completed",
-            "state" : snapshot.values
-        }
-    
-    result = workflow.invoke(None, config=config)
-
-    return result
+    return initial_state, config
