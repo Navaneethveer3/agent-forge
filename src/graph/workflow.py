@@ -1,6 +1,7 @@
 from pathlib import Path
 from langchain.messages import HumanMessage
 from langgraph.graph import StateGraph, START, END
+from langgraph.types import Command
 
 from agents.base_model import get_model
 from states.planner_state import PlannerState
@@ -8,6 +9,8 @@ from states.planner_state import PlannerState
 from graph.nodes import *
 from project_manager.service import create_project, update_project
 from project_manager.status import sync_project_status
+from agents.developer import BLOCKED_DEPLOY_TERMS, BLOCKED_TEST_PATTERN, cli_approval_handler
+from agents.qa import BLOCKED_QA_SHELL_PATTERN
 
 
 
@@ -164,8 +167,59 @@ def start_new_project(user_request : str, project_path : str):
     return initial_state, config
 
 
+def resolve_interrupt_decisions(interrupts, active_nodes, allow_deployment: bool = False) -> dict:
+    """Resolve pending HITL interrupts with deploy/test/QA-shell guards."""
+    decisions = {}
+    for item in interrupts:
+        tool_name = item.value.get("name", "")
+        cmd = item.value.get("args", {}).get("command", "")
+
+        if any(n in active_nodes for n in ("developer_task", "developer_correction")) and tool_name == "execute":
+            cmd_lower = cmd.lower()
+            if not allow_deployment and any(term in cmd_lower for term in BLOCKED_DEPLOY_TERMS):
+                decisions[item.id] = {
+                    "type": "reject",
+                    "message": "Deployment commands are not allowed",
+                }
+                continue
+            if BLOCKED_TEST_PATTERN.search(cmd_lower):
+                decisions[item.id] = {
+                    "type": "reject",
+                    "message": "Testing is handled by the QA Agent.",
+                }
+                continue
+
+        if "qa" in active_nodes and tool_name == "execute" and BLOCKED_QA_SHELL_PATTERN.search(cmd):
+            print(f"REJECTED QA SHELL FILE OPERATION: {cmd[:120]}")
+            decisions[item.id] = {
+                "type": "reject",
+                "message": (
+                    "Do not use mkdir, python -c, node -e, or shell file commands. "
+                    "write_test_files creates tests/ automatically. "
+                    "Write your test files under tests/ using write_test_files, "
+                    "then run them with pytest, python -m unittest discover -s tests, or node tests/<file>.mjs."
+                ),
+            }
+            continue
+
+        decisions[item.id] = cli_approval_handler(item)
+    return decisions
+
+
+def run_with_interrupts(workflow, initial_input, config, allow_deployment: bool = False):
+    """Run or resume a workflow until completion, resolving HITL interrupts."""
+    result = workflow.invoke(initial_input, config=config, version="v2")
+    while result.interrupts:
+        active_nodes = workflow.get_state(config).next
+        decisions = resolve_interrupt_decisions(
+            result.interrupts, active_nodes, allow_deployment=allow_deployment
+        )
+        result = workflow.invoke(Command(resume=decisions), config=config, version="v2")
+    return result.value
+
+
 def execute_new_project(workflow, project, user_request : str):
-    
+
     config = {
         "configurable" : {
             "thread_id" : project.thread_id
@@ -180,17 +234,24 @@ def execute_new_project(workflow, project, user_request : str):
     }
 
     try:
-        result = workflow.invoke(initial_state, config=config)
+        allow_deployment = any(
+            keyword in user_request.lower()
+            for keyword in ("deploy", "docker", "container", "kubernetes", "k8s", "helm", "terraform")
+        )
+
+        final_state = run_with_interrupts(
+            workflow, initial_state, config=config, allow_deployment=allow_deployment
+        )
 
         sync_project_status(workflow, project.project_id, project.thread_id)
 
-        return result
-    
-    except Exception as e:
+        return final_state
+
+    except Exception:
         try:
             sync_project_status(workflow, project.project_id, project.thread_id)
-        
         except Exception:
             update_project(project.project_id, "failed")
+        raise
         
         raise

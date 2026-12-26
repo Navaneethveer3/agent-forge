@@ -6,7 +6,7 @@ from project_manager.registry import *
 
 
 
-def create_project(project_path : str):
+def create_project(project_path : str, project_name : str = "Untitled Project"):
     project_id = str(uuid.uuid4())
     thread_id = str(uuid.uuid4())
 
@@ -14,6 +14,7 @@ def create_project(project_path : str):
 
     project = ProjectRecord(
         project_id=project_id,
+        project_name=project_name,
         project_path=resolved_path,
         thread_id=thread_id,
         status="running",

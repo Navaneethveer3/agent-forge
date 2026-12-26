@@ -10,7 +10,7 @@ from agents.reviewer import call_reviewer_agent
 
 from graph.task_scheduler import *
 
-from project_manager.registry import update_project_path
+from project_manager.registry import update_project_path, update_project_name
 
 
 
@@ -23,6 +23,9 @@ def planner_node(state : PlannerState):
         project_mode=state.project_mode,
         project_path=state.project_path
     )
+
+    if state.project_id and planner_state.plan:
+        update_project_name(state.project_id, planner_state.plan.name)
 
     return {
         "project_id" : planner_state.project_id,
