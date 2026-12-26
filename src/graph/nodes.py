@@ -10,6 +10,8 @@ from agents.reviewer import call_reviewer_agent
 
 from graph.task_scheduler import *
 
+from project_manager.registry import update_project_path
+
 
 
 
@@ -56,8 +58,28 @@ def architect_node(state : PlannerState):
         user_request=state.user_request
     )
 
+    project_name = state.plan.name
+
+    project_path = state.project_path
+
+    if state.project_mode == "new" and state.project_path and state.plan:
+        safe_name = re.sub(r'[^A-Za-z0-9._-]+','_',state.plan.name).strip('._-') or "project"
+        base_dir = Path(project_path).resolve()
+        target_dir = (base_dir / safe_name).resolve()
+
+        if not target_dir.is_relative_to(base_dir):
+            raise ValueError(f"Invalid project folder name : {project_name}")
+        
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        project_path = str(target_dir)
+
+        if state.project_id:    
+            update_project_path(state.project_id, project_path)
+
     return {
-        "architecture" : architecture
+        "architecture" : architecture,
+        "project_path" : project_path,
     }
 
 

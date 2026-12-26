@@ -6,7 +6,8 @@ from agents.base_model import get_model
 from states.planner_state import PlannerState
 
 from graph.nodes import *
-from project_manager.service import create_project
+from project_manager.service import create_project, update_project
+from project_manager.status import sync_project_status
 
 
 
@@ -161,3 +162,35 @@ def start_new_project(user_request : str, project_path : str):
     }
 
     return initial_state, config
+
+
+def execute_new_project(workflow, project, user_request : str):
+    
+    config = {
+        "configurable" : {
+            "thread_id" : project.thread_id
+        }
+    }
+
+    initial_state = {
+        "user_request" : user_request,
+        "project_id" : project.project_id,
+        "project_mode" : "new",
+        "project_path" : project.project_path
+    }
+
+    try:
+        result = workflow.invoke(initial_state, config=config)
+
+        sync_project_status(workflow, project.project_id, project.thread_id)
+
+        return result
+    
+    except Exception as e:
+        try:
+            sync_project_status(workflow, project.project_id, project.thread_id)
+        
+        except Exception:
+            update_project(project.project_id, "failed")
+        
+        raise

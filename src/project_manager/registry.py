@@ -61,3 +61,18 @@ def update_project_status(project_id : str, status : str):
         if cursor.rowcount == 0:
             raise ValueError(f"Project {project_id} not found.")
         
+    
+
+def update_project_path(project_id : str, project_path : str):
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE projects
+            SET project_path = ?
+            WHERE project_id = ?
+            """,
+            (project_path, project_id)
+        )
+
+        if cursor.rowcount == 0:
+            raise ValueError(f"Project {project_id} not found.")
