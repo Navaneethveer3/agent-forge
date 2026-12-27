@@ -1,3 +1,4 @@
+import json
 from langchain.agents import create_agent
 from langchain.messages import HumanMessage
 
@@ -17,14 +18,29 @@ def get_architect_agent():
         response_format=ArchitectState,
     )
 
-def design_architecture(plan : PlannerPlan, user_request : str):
+def design_architecture(
+    plan : PlannerPlan,
+    user_request : str,
+    project_mode : str = "new",
+    project_context : dict | None = None,
+):
     agent = get_architect_agent()
+
+    context_block = ""
+    if project_mode == "existing" and project_context:
+        context_block = f"""
+    PROJECT MODE: existing
+    EXISTING PROJECT CONTEXT:
+    {json.dumps(project_context, indent=2)}
+
+    Preserve the existing project's stack and structure unless the user explicitly asks to change it.
+"""
 
     message = f"""
     USER REQUEST : {user_request}
 
     PROJECT_PLAN : {plan.model_dump_json(indent=2)}
-
+{context_block}
     Design the technical architecture while respecting
     all explicitly specified user requirements.
     """

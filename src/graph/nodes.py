@@ -21,10 +21,11 @@ def planner_node(state : PlannerState):
         query=state.user_request,
         project_id=state.project_id,
         project_mode=state.project_mode,
-        project_path=state.project_path
+        project_path=state.project_path,
+        project_context=state.project_context,
     )
 
-    if state.project_id and planner_state.plan:
+    if state.project_mode == "new" and state.project_id and planner_state.plan:
         update_project_name(state.project_id, planner_state.plan.name)
 
     return {
@@ -58,7 +59,9 @@ def architect_node(state : PlannerState):
 
     architecture = design_architecture(
         plan=state.plan,
-        user_request=state.user_request
+        user_request=state.user_request,
+        project_mode=state.project_mode,
+        project_context=state.project_context,
     )
 
     project_name = state.plan.name

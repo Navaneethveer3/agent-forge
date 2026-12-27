@@ -60,3 +60,4 @@ class PlannerState(BaseModel):
     correction_request : str | None = None
     task_retry_feedback : str | None = None
     verified_environment : str | None = None
+    project_context : dict | None = None

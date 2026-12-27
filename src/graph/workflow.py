@@ -218,19 +218,12 @@ def run_with_interrupts(workflow, initial_input, config, allow_deployment: bool 
     return result.value
 
 
-def execute_new_project(workflow, project, user_request : str):
-
+def _execute_project(workflow, project, initial_state: dict, user_request: str):
+    """Execute a registered project workflow and keep its DB status in sync."""
     config = {
-        "configurable" : {
-            "thread_id" : project.thread_id
+        "configurable": {
+            "thread_id": project.thread_id
         }
-    }
-
-    initial_state = {
-        "user_request" : user_request,
-        "project_id" : project.project_id,
-        "project_mode" : "new",
-        "project_path" : project.project_path
     }
 
     try:
@@ -253,5 +246,29 @@ def execute_new_project(workflow, project, user_request : str):
         except Exception:
             update_project(project.project_id, "failed")
         raise
-        
-        raise
+
+
+def execute_new_project(workflow, project, user_request : str):
+    initial_state = {
+        "user_request" : user_request,
+        "project_id" : project.project_id,
+        "project_mode" : "new",
+        "project_path" : project.project_path
+    }
+    return _execute_project(workflow, project, initial_state, user_request)
+
+
+def execute_existing_project(workflow, project, project_context, user_request):
+    initial_state = {
+        "user_request" : user_request,
+        "project_id" : project.project_id,
+        "project_mode" : "existing",
+        "project_path" : project.project_path,
+        "project_context" : project_context
+    }
+    return _execute_project(workflow, project, initial_state, user_request)
+
+
+
+
+

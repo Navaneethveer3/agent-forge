@@ -1,3 +1,4 @@
+import json
 from langgraph.channels.base import Value
 from agents.base_model import get_model
 from states.planner_state import PlannerPlan, PlannerState
@@ -74,10 +75,31 @@ def validate_plan(plan : PlannerPlan):
     return True
 
 
-def call_planner_agent(query : str, project_id : str, project_mode : str = "new", project_path : str = None):
-    
+def call_planner_agent(
+    query : str,
+    project_id : str | None = None,
+    project_mode : str = "new",
+    project_path : str = None,
+    project_context : dict | None = None,
+):
+    project_id = project_id or str(uuid4())
     agent = get_planner_agent()
-    response = agent.invoke({"messages" : [HumanMessage(query)]})
+
+    if project_mode == "existing" and project_context:
+        prompt_text = f"""
+PROJECT MODE: existing
+PROJECT PATH: {project_path}
+
+EXISTING PROJECT CONTEXT:
+{json.dumps(project_context, indent=2)}
+
+USER REQUEST:
+{query}
+"""
+    else:
+        prompt_text = query
+
+    response = agent.invoke({"messages" : [HumanMessage(prompt_text)]})
 
     raw_plan = response["structured_response"]
 
@@ -89,6 +111,7 @@ def call_planner_agent(query : str, project_id : str, project_mode : str = "new"
         project_id=project_id,
         project_mode=project_mode,
         project_path=project_path,
+        project_context=project_context,
         plan=plan,
         messages=response["messages"],
     )

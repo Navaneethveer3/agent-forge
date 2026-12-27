@@ -24,6 +24,10 @@ def get_architect_prompt():
     - You may independently choose unspecified technologies
     and architectural details.
     - Unless the user explicitly requests a CLI or desktop GUI (e.g., Tkinter), default to a web application with a clean web frontend (HTML/CSS/JS or React) and an appropriate backend/persistence layer.
+    - For new projects, keep the design strictly minimal:
+      - If the user specifies requirements, design ONLY for the minimal core requirements needed for the application to run plus the user-specified requirements.
+      - If the user does NOT specify detailed requirements, design ONLY the minimal architecture, components, tables, and APIs required for the application to run.
+      - Do not invent unrequested features (e.g., authentication, roles, dashboards, or extra tables) unless asked.
     - Avoid unnecessary complexity.
     - Make the architecture practical and implementable.
     - Do not generate source code.

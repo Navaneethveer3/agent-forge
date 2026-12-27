@@ -62,6 +62,14 @@ def get_planner_prompt():
         - Plan the complete application from scratch.
         - Include project structure, architecture, implementation,
         testing, and review.
+        - Keep scope strictly minimal (no unrequested feature bloat like
+        login/auth, roles, analytics, or dashboards unless asked):
+          - If the user lists specific requirements, plan ONLY the minimal
+            core requirements needed for the application to run together
+            with all user-specified requirements.
+          - If the user does NOT list specific requirements, include ONLY
+            the minimal core requirements needed for the application to run
+            and satisfy the user's request.
 
         Existing Project:
         - Consider the existing project structure and codebase.
