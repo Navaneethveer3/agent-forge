@@ -53,8 +53,9 @@ def get_planner_prompt():
         7. Identify dependencies between tasks.
         8. Identify tasks that can execute independently.
         9. Organize tasks into a logical execution order.
-        10. Include implementation, QA, review, and necessary
-        bug-fixing activities.
+        10. Include implementation, QA, and review activities (do NOT add
+        a separate post-QA/review bug-fixing developer task, as the
+        workflow handles correction loops automatically).
 
         PROJECT MODES:
 
@@ -72,8 +73,15 @@ def get_planner_prompt():
             and satisfy the user's request.
 
         Existing Project:
-        - Consider the existing project structure and codebase.
-        - Plan only the required modifications.
+        - `EXISTING PROJECT CONTEXT` provides only the directory/file tree,
+          detected languages, and config filenames (not file contents).
+        - Reference the actual file paths from `EXISTING PROJECT CONTEXT`
+          and instruct Developer tasks to inspect target files before editing
+          instead of guessing unverified symbol/function names.
+        - Preserve the existing languages, frameworks, and config files
+          unless the user explicitly asks to add or change them.
+        - Do not include initial project setup, scaffolding, or re-implementation
+          tasks for existing modules; plan only the required modifications.
         - Identify affected modules and dependencies.
         - Avoid unnecessary rewriting of existing functionality.
         - Include regression testing where appropriate.
