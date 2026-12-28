@@ -208,32 +208,32 @@ def parse_file(file_info : dict):
     }
 
 
-if __name__ == "__main__":
-    project_path = r"C:\Users\navan\Downloads\software_team\src\tools"
+# if __name__ == "__main__":
+#     project_path = r"C:\Users\navan\Downloads\software_team\src\tools"
 
-    from codebase.indexing.repository_scanner import scan_repository
+#     from codebase.indexing.repository_scanner import scan_repository
 
-    files = scan_repository(project_path)
+#     files = scan_repository(project_path)
 
-    for file_info in files:
-        try:
-            result = parse_file(file_info)
+#     for file_info in files:
+#         try:
+#             result = parse_file(file_info)
 
-            print(f"\nFILE : {result['file_path']}")
-            print(f"Language : {result['language']}")
-            print(f"Syntax errors : {result['has_syntax_errors']}")
+#             print(f"\nFILE : {result['file_path']}")
+#             print(f"Language : {result['language']}")
+#             print(f"Syntax errors : {result['has_syntax_errors']}")
 
-            for symbol in result["symbols"]:
-                print(
-                    f"{symbol['symbol_type']} "
-                    f"{symbol['name']} "
-                    f"({symbol['start_line']}-"
-                    f"{symbol['end_line']})"
-                )
+#             for symbol in result["symbols"]:
+#                 print(
+#                     f"{symbol['symbol_type']} "
+#                     f"{symbol['name']} "
+#                     f"({symbol['start_line']}-"
+#                     f"{symbol['end_line']})"
+#                 )
             
-            for import_info in result["imports"]:
-                print(f"Import : {import_info['content']}")
+#             for import_info in result["imports"]:
+#                 print(f"Import : {import_info['content']}")
             
         
-        except Exception as e:
-            print(f"Failed to parse {file_info['relative_path']} : {e}")
+#         except Exception as e:
+#             print(f"Failed to parse {file_info['relative_path']} : {e}")
