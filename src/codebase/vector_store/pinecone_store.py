@@ -99,6 +99,71 @@ class PineconeStore():
         
         return len(documents)
 
+    
+    def search_chunks(self, query_embedding : list[float], namespace : str, project_id : str,
+                    top_k : int = 8, filters : dict | None = None):
+        if len(query_embedding)!=EMBEDDING_DIMENSION:
+            raise ValueError("Query embedding dimension mismatch.")
+        
+        if not project_id:
+            raise ValueError("project_id is required.")
+        
+        metadata_filter = {
+            "project_id" : {"$eq" : project_id}
+        }
+
+        if filters:
+            metadata_filter = {
+                "$and" : [
+                    metadata_filter,
+                    filters
+                ]
+            }
+        
+        response = self.index.documents.search(
+            namespace=namespace,
+            top_k=top_k,
+            score_by=[
+                {
+                    "type" : "dense_vector",
+                    "fields" : ["embedding"],
+                    "values" : query_embedding,
+                }
+            ],
+            filter=metadata_filter,
+            include_fields=[
+                "project_id",
+                "file_path",
+                "language",
+                "symbol_name",
+                "symbol_type",
+                "parent_symbol",
+                "start_line",
+                "end_line",
+                "content",
+            ],
+        )
+
+        results = []
+
+        for document in response.matches:
+            results.append({
+                "chunk_id" : document.id,
+                "score" : document.score,
+                "project_id" : document.get("project_id"),
+                "file_path" : document.get("file_path"),
+                "language" : document.get("language"),
+                "symbol_name" : document.get("symbol_name"),
+                "symbol_type" : document.get("symbol_type"),
+                "parent_symbol" : document.get("parent_symbol"),
+                "start_line" : document.get("start_line"),
+                "end_line" : document.get("end_line"),
+                "content" : document.get("content"),
+            })
+        
+        return results
+
+
 
 if __name__=="__main__":
     from codebase.vector_store.namespace import get_user_namespace
