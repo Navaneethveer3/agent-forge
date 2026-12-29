@@ -41,8 +41,99 @@ class CodeRetriever:
             ]
         
         return results
-    
 
+
+
+    def retrieve_with_context(self, query : str, namespace : str, project_id : str,
+                            top_k : int = 5, context_top_k : int = 10):
+
+        if not query.strip():
+            raise ValueError("Search query cannot be empty.")
+
+        query_embedding = self.embedding_service.embed_query(query)
+
+        initial_results = self.vector_store.search_chunks(
+            query_embedding=query_embedding,
+            namespace=namespace,
+            project_id=project_id,
+            top_k=top_k,
+        )
+
+        expanded_results = []
+        seen_chunks = set()
+
+        def add_results(results, context_role):
+
+            for result in results:
+                chunk_id = result["chunk_id"]
+
+                if chunk_id in seen_chunks:
+                    continue
+
+                seen_chunks.add(chunk_id)
+
+                result["context_role"] = context_role
+
+                expanded_results.append(result)
+            
+
+        add_results(initial_results, "primary")
+
+        for result in initial_results:
+            file_path = result["file_path"]
+            symbol_type = result["symbol_type"]
+            parent_symbol = result.get("parent_symbol")
+
+            import_results = self.vector_store.search_chunks(
+                query_embedding=query_embedding,
+                namespace=namespace,
+                project_id=project_id,
+                top_k=1,
+                filters={
+                    "file_path" : {"$eq" : file_path},
+                    "symbol_type" : {"$eq" : symbol_type}
+                },
+            )
+
+            add_results(import_results, "file_imports")
+
+            if symbol_type == "method" and parent_symbol:
+                sibling_results = (
+                    self.vector_store.search_chunks(
+                        query_embedding=query_embedding,
+                        namespace=namespace,
+                        project_id=project_id,
+                        top_k=context_top_k,
+                        filters={
+                            "file_path" : {"$eq" : file_path},
+                            "parent_symbol" : {"$eq" : parent_symbol},
+                            "symbol_type" : {"$eq" : "method"}
+                        },
+                    )
+                )
+
+                add_results(sibling_results, "related_method")
+
+            elif symbol_type == "class":
+
+                method_results = (
+                    self.vector_store.search_chunks(
+                        query_embedding=query_embedding,
+                        namespace=namespace,
+                        project_id=project_id,
+                        top_k=context_top_k,
+                        filters={
+                            "file_path" : {"$eq" : file_path},
+                            "parent_symbol" : {"$eq" : result["symbol_name"]},
+                            "symbol_type" : {"$eq" : "method"},
+                        },
+                    )
+                )
+
+                add_results(method_results, "class_method")
+
+        
+        return expanded_results
 
 
 
