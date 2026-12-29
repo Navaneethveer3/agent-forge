@@ -1,5 +1,9 @@
 import os
-from pinecone import Pinecone
+from pinecone import (
+    Pinecone, SchemaBuilder,
+    DenseVectorQuery, TextQuery,
+    RrfFusion, FusionClause
+)
 from dotenv import load_dotenv
 
 from codebase.embeddings.embedding_model import EMBEDDING_DIMENSION
@@ -31,15 +35,19 @@ class PineconeStore():
             cloud = os.getenv("PINECONE_CLOUD", "aws")
             region = os.getenv("PINECONE_REGION", "us-east-1")
 
-            schema = {
-                "fields" : {
-                    "embedding" : {
-                        "type" : "dense_vector",
-                        "dimension" : EMBEDDING_DIMENSION,
-                        "metric" : "cosine",
-                    }
-                }
-            }
+            schema = (
+                SchemaBuilder()
+                .add_dense_vector_field(
+                    "embedding",
+                    dimension=EMBEDDING_DIMENSION,
+                    metric="cosine",
+                )
+                .add_string_field(
+                    "search_text",
+                    full_text_search=True,
+                )
+                .build()
+            )
 
             self.pc.indexes.create(
                 name=INDEX_NAME,
@@ -52,6 +60,19 @@ class PineconeStore():
             )
         
         return  self.pc.index(INDEX_NAME)
+
+
+    def build_search_text(self, chunk):
+
+        return "\n".join([
+            f"File: {chunk.file_path}",
+            f"Language: {chunk.language}",
+            f"Symbol: {chunk.symbol_name}",
+            f"Type: {chunk.symbol_type}",
+            f"Parent: {chunk.parent_symbol or ''}",
+            "Source Code:",
+            chunk.content,
+        ])
     
 
     def upsert_chunks(self, chunks, embeddings, namespace : str):
@@ -73,6 +94,7 @@ class PineconeStore():
             document = {
                 "_id" : chunk.chunk_id,
                 "embedding" : embedding,
+                "search_text" : self.build_search_text(chunk),
                 "project_id" : chunk.project_id,
                 "file_path" : chunk.file_path,
                 "language" : chunk.language,
@@ -161,6 +183,98 @@ class PineconeStore():
                 "content" : document.get("content"),
             })
         
+        return results
+
+    
+    def hybrid_search_chunks(self, query : str, query_embedding : list[float],
+                            namespace : str, project_id : str, top_k : int = 10, filters : dict = None):
+        
+        if not query.strip():
+            raise ValueError("Query cannot be empty.")
+        
+        if not project_id:
+            raise ValueError("project_id is required.")
+        
+
+        if len(query_embedding) != EMBEDDING_DIMENSION:
+            raise ValueError("Query embedding dimension mismatch.")
+        
+        metadata_filter = {
+            "project_id" : {"$eq" : project_id}
+        }
+
+        if filters:
+            metadata_filter = {
+                "$and" : [
+                    metadata_filter,
+                    filters,
+                ]
+            }
+        
+        response = self.index.documents.search(
+            namespace=namespace,
+            top_k=top_k,
+
+            score_by=[
+                TextQuery(
+                    query=query,
+                    fields=["search_text"],
+                    alias="keyword",
+                ),
+                DenseVectorQuery(
+                    field="embedding",
+                    values=query_embedding,
+                    alias="semantic",
+                ),
+            ],
+
+            fusion=RrfFusion(
+                clauses={
+                    "keyword" : FusionClause(
+                        weight=1,
+                        window=100,
+                    ),
+                    "semantic" : FusionClause(
+                        weight=1,
+                        window=100,
+                    ),
+                }
+            ),
+            
+            filter=metadata_filter,
+
+            include_fields=[
+                "project_id",
+                "file_path",
+                "language",
+                "symbol_name",
+                "symbol_type",
+                "parent_symbol",
+                "start_line",
+                "end_line",
+                "content"
+            ],
+        )
+
+        results = []
+
+        for document in response.matches:
+
+            results.append({
+                "chunk_id" : document.id,
+                "score" : document.score,
+                "project_id" : document.get("project_id"),
+                "file_path" : document.get("file_path"),
+                "language" : document.get("language"),
+                "symbol_name" : document.get("symbol_name"),
+                "symbol_type" : document.get("symbol_type"),
+                "parent_symbol" : document.get("parent_symbol"),
+                "start_line" : document.get("start_line"),
+                "end_line" : document.get("end_line"),
+                "content" : document.get("content"),
+            })
+
+            
         return results
 
 

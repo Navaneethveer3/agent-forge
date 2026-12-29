@@ -91,7 +91,7 @@ class CodeRetriever:
                 top_k=1,
                 filters={
                     "file_path" : {"$eq" : file_path},
-                    "symbol_type" : {"$eq" : symbol_type}
+                    "symbol_type" : {"$eq" : "imports"},
                 },
             )
 
@@ -134,6 +134,32 @@ class CodeRetriever:
 
         
         return expanded_results
+    
+
+    def hybrid_retrieve(self, query : str, namespace : str, project_id : str, top_k : int = 10,
+                        language : str = None, symbol_type : str = None):
+        
+        if not query.strip():
+            raise ValueError("Search query cannot be empty.")
+        
+        query_embedding = self.embedding_service.embed_query(query)
+
+        filters = {}
+
+        if language:
+            filters["language"] = {"$eq" : language}
+        
+        if symbol_type:
+            filters["symbol_type"] = {"$eq" : symbol_type}
+        
+        return self.vector_store.hybrid_search_chunks(
+            query=query,
+            query_embedding=query_embedding,
+            namespace=namespace,
+            project_id=project_id,
+            top_k=top_k,
+            filters=filters or None,
+        )
 
 
 
