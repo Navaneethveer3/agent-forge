@@ -13,6 +13,7 @@ load_dotenv()
 
 INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "agent-forge-codebase")
 
+RERANK_MODEL = os.getenv("PINECONE_RERANK_MODEL", "bge-reranker-v2-m3")
 
 class PineconeStore():
 
@@ -276,6 +277,59 @@ class PineconeStore():
 
             
         return results
+    
+
+    def rerank_chunks(self, query : str, candidates : list[dict], top_n : int = 5):
+
+        if not query.strip():
+            raise ValueError("Query cannot be empty.")
+        
+        if not candidates:
+            return []
+        
+        if top_n < 1:
+            raise ValueError("top_n must be at least 1.")
+        
+        documents = []
+
+        for candidate in candidates:
+
+            text = "\n".join([
+                f"File: {candidate.get("file_path", '')}",
+                f"Language: {candidate.get("language", '')}",
+                f"Symbol: {candidate.get("symbol_name", '')}",
+                f"Type: {candidate.get("symbol_type", '')}",
+                f"Parent: {candidate.get("parent_symbol") or ''}",
+                f"Coed: {candidate.get("content", '')}",
+            ])
+
+            documents.append({
+                "chunk_id" : candidate["chunk_id"],
+                "text" : text,
+            })
+        
+        
+        response = self.pc.inference.rerank(
+            model=RERANK_MODEL,
+            query=query,
+            documents=documents,
+            rank_fields=["text"],
+            top_n=min(top_n, len(documents)),
+        )
+
+        reranked_results = []
+
+        for ranked in response.data:
+            original = candidates[ranked.index].copy()
+
+            original["retrieval_score"] = original.get("score")
+            original["rerank_score"] = ranked.score
+            original["score"] = ranked.score
+
+            reranked_results.append(original)
+
+        
+        return reranked_results
 
 
 

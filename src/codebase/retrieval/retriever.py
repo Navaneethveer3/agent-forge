@@ -161,6 +161,31 @@ class CodeRetriever:
             filters=filters or None,
         )
 
+    
+    def retrieve_and_rerank(self, query : str, namespace : str, project_id : str,
+                        candidate_k : int = 20, top_n : int = 5):
+        
+        if top_n > candidate_k:
+            raise ValueError("top_n cannot exceed candidate_k.")
+        
+        candidates = self.hybrid_retrieve(
+            query=query,
+            namespace=namespace,
+            project_id=project_id,
+            top_k=candidate_k,
+        )
+
+        if not candidates:
+            return []
+        
+        results = self.vector_store.rerank_chunks(
+            query=query,
+            candidates=candidates,
+            top_n=top_n,
+        )
+
+        return results
+
 
 
 
