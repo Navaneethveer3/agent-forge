@@ -61,6 +61,17 @@ IMPORT_NODE_TYPES = {
     "tsx": {"import_statement"},
 }
 
+CALL_NODE_TYPES = {
+    "python": {"call"},
+    "java": {
+        "method_invocation",
+        "object_creation_expression",
+    },
+    "javascript": {"call_expression", "new_expression"},
+    "typescript": {"call_expression", "new_expression"},
+    "tsx": {"call_expression", "new_expression"},
+}
+
 
 
 
@@ -148,8 +159,11 @@ def parse_file(file_info : dict):
     symbols = []
     import_statements = []
 
-    def traverse(node):
+    call_sites = []
+
+    def traverse(node, current_symbol=None):
         node_type = node.type
+        active_symbol = current_symbol
 
         if node_type in imports:
             start_line, end_line = get_line_range(node)
@@ -166,6 +180,11 @@ def parse_file(file_info : dict):
             if name:
                 start_line, end_line = get_line_range(node)
 
+                active_symbol = {
+                    "name" : name,
+                    "symbol_type" : "class",
+                }
+
                 symbols.append({
                     "name" : name,
                     "symbol_type" : "class",
@@ -181,6 +200,13 @@ def parse_file(file_info : dict):
             if name:
                 parent_class = get_parent_class(node, source)
 
+                active_symbol = {
+                    "name" : name,
+                    "symbol_type" : (
+                        "method" if parent_class else "function"
+                    ),
+                }
+
                 start_line, end_line = get_line_range(node)
 
                 symbols.append({
@@ -193,9 +219,28 @@ def parse_file(file_info : dict):
                     "end_line" : end_line,
                     "content" : get_source_content(node, source),
                 })
+
+        
+        if node_type in CALL_NODE_TYPES[language]:
+            target = get_call_target(node, source, language)
+
+            if target:
+                call_sites.append({
+                    "caller_name" : (
+                        active_symbol["name"]
+                        if active_symbol else None
+                    ),
+                    "caller_type" : (
+                        active_symbol["symbol_type"]
+                        if active_symbol else None
+                    ),
+                    "target_expression" : target,
+                    "target_name" : target.split(".")[-1],
+                    "line_number" : node.start_point.row+1,
+                })
         
         for child in node.children:
-            traverse(child)
+            traverse(child, active_symbol)
     
     traverse(root_node)
 
@@ -204,8 +249,36 @@ def parse_file(file_info : dict):
         "language" : language,
         "symbols" : symbols,
         "imports" : import_statements,
+        "call_sites" : call_sites,
         "has_syntax_errors" : root_node.has_error,
     }
+
+
+def get_call_target(node, source : bytes, language : str):
+    if language == "python":
+        target_node = node.child_by_field_name("function")
+    
+    elif language == "java":
+        target_node = (
+            node.child_by_field_name("name")
+            or node.child_by_field_name("type")
+        )
+    
+    else:
+        target_node = node.child_by_field_name("function")
+
+        if target_node is None and node.type == "new_expression":
+            target_node = node.child_by_field_name("constructor")
+        
+    
+    if target_node is None:
+        return None
+    
+    return source[
+        target_node.start_byte:target_node.end_byte
+    ].decode("utf-8", errors="replace")
+
+    
 
 
 # if __name__ == "__main__":
